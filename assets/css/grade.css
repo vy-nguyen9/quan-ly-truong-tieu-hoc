@@ -161,54 +161,100 @@
 
 
 /* ---------------------------------------------------
-   DARK MODE
+   DARK MODE FIX CHO TRANG HỒ SƠ HỌC SINH
 --------------------------------------------------- */
 [data-bs-theme="dark"] .bg-slate-50 { background-color: var(--bg-light) !important; }
 [data-bs-theme="dark"] h4.text-navy-dark, [data-bs-theme="dark"] h6.text-navy-dark { color: #ffffff !important; }
 [data-bs-theme="dark"] .main-card { background-color: var(--bs-tertiary-bg) !important; border: 1px solid var(--bs-border-color) !important; }
 [data-bs-theme="dark"] .main-card .card-header { background-color: #071b33 !important; border-bottom-color: var(--bs-border-color) !important; }
 
-[data-bs-theme="dark"] .main-card .bg-white { background-color: transparent !important; }
-[data-bs-theme="dark"] .btn.bg-white { background-color: #071b33 !important; color: #e2e8f0 !important; border-color: var(--bs-border-color) !important; }
-[data-bs-theme="dark"] .btn.bg-white:hover { background-color: #0f172a !important; border-color: var(--navy-bright) !important; }
-
-[data-bs-theme="dark"] .custom-input.bg-light { background-color: #071b33 !important; color: #f8fafc !important; border-color: var(--bs-border-color) !important; }
-[data-bs-theme="dark"] .custom-input.bg-light:focus { border-color: var(--navy-bright) !important; }
-
-[data-bs-theme="dark"] .custom-tabs { border-bottom-color: var(--bs-border-color) !important; }
-[data-bs-theme="dark"] .custom-tabs .nav-link { color: #94a3b8 !important; }
-[data-bs-theme="dark"] .custom-tabs .nav-link:hover { color: #e2e8f0 !important; }
-[data-bs-theme="dark"] .custom-tabs .nav-link.active { color: var(--navy-bright) !important; border-bottom-color: var(--navy-bright) !important; background-color: transparent !important; }
-
-/* Stepper Dark Mode - Ép màu nền để che đường gạch nối */
-[data-bs-theme="dark"] .step-counter { background-color: #071b33; border-color: #334155; color: #94a3b8; }
-[data-bs-theme="dark"] .step-name { color: #94a3b8; }
-[data-bs-theme="dark"] .stepper-item.active .step-counter { border-color: #38bdf8; color: #38bdf8; box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.15); }
-[data-bs-theme="dark"] .stepper-item.active .step-name { color: #f8fafc; }
-[data-bs-theme="dark"] .stepper-item:not(:last-child)::after { background-color: #334155; }
-
-/* Bảng điểm Dark Mode */
-[data-bs-theme="dark"] .custom-grade-table tbody, [data-bs-theme="dark"] #gradeListBody { background-color: transparent !important; color: #f8fafc; }
-[data-bs-theme="dark"] .table-navy-custom th { background-color: #144272 !important; border-color: #0a2647 !important; }
-
-[data-bs-theme="dark"] .custom-alert-info { 
-    background-color: rgba(44, 116, 179, 0.15) !important; 
-    color: #93c5fd !important; 
-    border-color: rgba(44, 116, 179, 0.3) !important;
-}
-
-[data-bs-theme="dark"] .custom-grade-table input { 
-    background-color: #0f172a !important; 
-    border-color: #334155 !important;
-    color: #f8fafc !important; 
-}
-[data-bs-theme="dark"] .custom-grade-table input:focus {
-    background-color: #051426 !important; 
-    border-color: var(--navy-bright) !important;
+/* Fix nền bảng (tbody) bị trắng */
+[data-bs-theme="dark"] .main-card .bg-white,
+[data-bs-theme="dark"] .custom-grade-table tbody { 
+    background-color: transparent !important; 
     color: #f8fafc !important;
-    box-shadow: 0 0 0 3px rgba(44, 116, 179, 0.3) !important;
 }
-[data-bs-theme="dark"] .custom-select-grade::-webkit-calendar-picker-indicator {
-    filter: invert(1);
-    opacity: 0.7;
+
+/* Đổi màu chữ trong bảng */
+[data-bs-theme="dark"] .custom-grade-table td {
+    color: #e2e8f0 !important;
+    border-color: #144272 !important;
+}
+
+/* Fix ô Lớp Chủ Nhiệm (bg-light) và thanh Search bị trắng */
+[data-bs-theme="dark"] input.bg-light,
+[data-bs-theme="dark"] .custom-input { 
+    background-color: #071b33 !important; 
+    color: #f8fafc !important; 
+    border-color: var(--bs-border-color) !important; 
+}
+
+/* Đổi màu Badge mã học sinh */
+[data-bs-theme="dark"] .badge.bg-light {
+    background-color: #1e293b !important;
+    color: #94a3b8 !important;
+    border-color: #334155 !important;
+}
+
+.btn-navy-bright, 
+.btn-navy-bright i {
+    color: #ffffff !important;
+}
+
+/* Fix ô Input nhập điểm và Input ghi chú trong bảng khi ở chế độ Dark Mode */
+[data-bs-theme="dark"] .custom-grade-table input[type="text"],
+[data-bs-theme="dark"] .custom-grade-table input[type="number"],
+[data-bs-theme="dark"] .custom-grade-table .input-nx {
+    background-color: #0b223f !important; /* Đổi nền trắng tươi thành màu xanh navy tối */
+    color: #f8fafc !important; /* Đổi màu chữ thành trắng để dễ đọc */
+    border-color: #144272 !important; /* Màu viền tối tương ứng */
+}
+
+/* Fix trạng thái Focus (khi click chuột vào) của các ô Input trong Dark Mode */
+[data-bs-theme="dark"] .custom-grade-table input[type="text"]:focus,
+[data-bs-theme="dark"] .custom-grade-table input[type="number"]:focus,
+[data-bs-theme="dark"] .custom-grade-table .input-nx:focus {
+    background-color: #071b33 !important; /* Làm nền ô nhập liệu tối hơn một chút khi đang nhập */
+    color: #ffffff !important; 
+    border-color: var(--navy-bright) !important;
+    box-shadow: 0 0 0 3px rgba(44, 116, 179, 0.4) !important;
+}
+
+/* Fix các nút bấm Outline (Nhập dữ liệu / Xuất dữ liệu) bị trắng tươi */
+[data-bs-theme="dark"] .btn-outline-secondary.bg-white {
+    background-color: #071b33 !important; 
+    color: #e2e8f0 !important;
+    border-color: #334155 !important;
+}
+[data-bs-theme="dark"] .btn-outline-secondary.bg-white:hover {
+    background-color: #144272 !important; 
+    color: #ffffff !important;
+}
+
+/* Fix thanh luồng nhập điểm (3 ô tròn Stepper) trong Dark Mode theo đúng ảnh mẫu của bạn */
+[data-bs-theme="dark"] .step-counter {
+    background-color: #071b33 !important; /* Nền tối tệp với màu nền giao diện, tạo cảm giác rỗng */
+    border-color: #334155 !important; /* Viền xám tối cho ô chưa chọn */
+    color: #475569 !important; /* Số bên trong ô chưa chọn chìm đi */
+}
+
+/* Trạng thái ô đang active (đang được chọn) với hiệu ứng Neon glow */
+[data-bs-theme="dark"] .stepper-item.active .step-counter {
+    background-color: #071b33 !important; /* Vẫn giữ nền rỗng (tối) bên trong ô */
+    border-color: #00e5ff !important; /* Viền màu xanh cyan sáng chói */
+    color: #00e5ff !important; /* Số màu xanh cyan sáng chói */
+    box-shadow: 0 0 15px rgba(0, 229, 255, 0.35), inset 0 0 5px rgba(0, 229, 255, 0.1) !important; /* Hiệu ứng phát sáng viền ngoài và vệt sáng nhẹ bên trong */
+}
+
+/* Chữ tiêu đề bên dưới ô tròn */
+[data-bs-theme="dark"] .step-name {
+    color: #475569 !important; /* Tiêu đề chưa chọn */
+}
+[data-bs-theme="dark"] .stepper-item.active .step-name {
+    color: #ffffff !important; /* Tiêu đề chữ trắng nổi bật khi đang chọn */
+}
+
+/* Đường gạch ngang nối giữa các ô tròn */
+[data-bs-theme="dark"] .stepper-item:not(:last-child)::after {
+    background-color: #334155 !important; 
 }

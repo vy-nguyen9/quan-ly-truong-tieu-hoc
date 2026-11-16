@@ -1,4 +1,5 @@
 <?php
+date_default_timezone_set('Asia/Ho_Chi_Minh');
 // Tự động tính toán số lượng thư mục cần lùi (../) để quay về thư mục gốc của dự án
 $script_path = $_SERVER['PHP_SELF'];
 $dirs = explode('/', trim($script_path, '/'));
@@ -13,6 +14,7 @@ for ($i = 0; $i < $depth; $i++) {
 // Nếu không tìm thấy hoặc depth <= 0 thì mặc định lùi 1 cấp (cho các file ở /teacher)
 if ($depth <= 0) $base_url = '../';
 ?>
+
 <!DOCTYPE html>
 <html lang="vi" data-bs-theme="light">
 
@@ -73,6 +75,81 @@ if ($depth <= 0) $base_url = '../';
         .notification-dropdown::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
         }
+
+
+/* ==========================================
+   HEADER - FIX DARK MODE NOTIFICATION
+========================================== */
+
+/* Nền dropdown */
+html[data-bs-theme="dark"] .notification-dropdown,
+body[data-bs-theme="dark"] .notification-dropdown {
+    background-color: #1e293b !important;
+    border: 1px solid #334155 !important;
+    color: #f1f5f9 !important;
+}
+
+/* Tiêu đề đầu dropdown */
+html[data-bs-theme="dark"] .notification-dropdown .bg-light,
+body[data-bs-theme="dark"] .notification-dropdown .bg-light {
+    background-color: #172b45 !important;
+    border-color: #334155 !important;
+}
+
+/* Chữ Thông báo mới */
+html[data-bs-theme="dark"] .notification-dropdown h6,
+body[data-bs-theme="dark"] .notification-dropdown h6 {
+    color: #f8fafc !important;
+}
+
+/* Tiêu đề từng thông báo */
+html[data-bs-theme="dark"] .notification-dropdown .notification-item h6,
+body[data-bs-theme="dark"] .notification-dropdown .notification-item h6 {
+    color: #e2e8f0 !important;
+}
+
+/* Nội dung thông báo */
+html[data-bs-theme="dark"] .notification-dropdown .notification-item p,
+body[data-bs-theme="dark"] .notification-dropdown .notification-item p {
+    color: #cbd5e1 !important;
+}
+
+/* Thời gian thông báo */
+html[data-bs-theme="dark"] .notification-dropdown .text-muted,
+body[data-bs-theme="dark"] .notification-dropdown .text-muted {
+    color: #94a3b8 !important;
+}
+
+/* Liên kết thông báo */
+html[data-bs-theme="dark"] .notification-dropdown a.notification-item,
+body[data-bs-theme="dark"] .notification-dropdown a.notification-item {
+    color: #e2e8f0 !important;
+}
+
+/* Thông báo chưa đọc */
+html[data-bs-theme="dark"] .notification-dropdown .notification-unread,
+body[data-bs-theme="dark"] .notification-dropdown .notification-unread {
+    background-color: rgba(56, 189, 248, 0.08) !important;
+    border-left-color: #38bdf8 !important;
+}
+
+/* Hover thông báo */
+html[data-bs-theme="dark"] .notification-dropdown .notification-item:hover,
+body[data-bs-theme="dark"] .notification-dropdown .notification-item:hover {
+    background-color: #263b55 !important;
+}
+
+/* Phần cuối dropdown */
+html[data-bs-theme="dark"] .notification-dropdown .border-top,
+body[data-bs-theme="dark"] .notification-dropdown .border-top {
+    border-color: #334155 !important;
+}
+
+/* Nút xem tất cả thông báo */
+html[data-bs-theme="dark"] .notification-dropdown a:not(.notification-item) {
+    color: #38bdf8 !important;
+}
+
     </style>
 </head>
 

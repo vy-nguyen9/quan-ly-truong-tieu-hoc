@@ -9,7 +9,7 @@ document.addEventListener("DOMContentLoaded", function() {
     const attendanceCard = document.getElementById('attendanceCard');
     const tbody = document.getElementById('attendanceListBody');
     const tableTitle = document.getElementById('tableTitle');
-    const btnCheckAll = document.getElementById('btnCheckAll');
+    const btnCheckAll = document.getElementById('btnCheckAll'); // Đã gọi đúng biến duy nhất
     const btnSave = document.getElementById('btnSaveAttendance');
     
     const statSiSo = document.getElementById('statSiSo');
@@ -21,23 +21,24 @@ document.addEventListener("DOMContentLoaded", function() {
     const importExcel = document.getElementById('importExcel');
 
     let currentStudentList = [];
-    let isReadOnly = false; // Cờ khóa bảng điểm danh
+    let isReadOnly = false; 
 
+    // Hàm kiểm tra quyền dạy dựa vào TKB
     // Hàm kiểm tra quyền dạy dựa vào TKB
     function kiemTraTKB(lopData, ngayStr, tiet) {
         if (!window.tkbGiaoVien || window.tkbGiaoVien.length === 0) return false;
         
-        const lopParts = lopData.split('_'); // khoi_manhomlop_stt_matruong
+        const lopParts = lopData.split('_'); 
         const khoi = parseInt(lopParts[0]);
         const ma_nhom_lop = lopParts[1];
         const stt = parseInt(lopParts[2]);
         const ma_truong = lopParts[3];
         
-        const dateObj = new Date(ngayStr);
-        // Date.getDay() trả về 0(CN), 1(T2), 2(T3)... TKB lưu thứ 2->7
-        const dayOfWeek = dateObj.getDay() === 0 ? 8 : dateObj.getDay() + 1; 
+        // Sửa lỗi lệch múi giờ bằng cách gắn thêm T00:00:00
+        const dateParts = ngayStr.split('-'); 
+    const dateObj = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]); 
+    const dayOfWeek = dateObj.getDay() === 0 ? 8 : dateObj.getDay() + 1;
 
-        // Kiểm tra xem có tkb nào trùng Lớp, Thứ, Tiết không
         const coTiet = window.tkbGiaoVien.find(t => 
             parseInt(t.khoi) === khoi && 
             t.ma_nhom_lop === ma_nhom_lop && 
@@ -50,8 +51,7 @@ document.addEventListener("DOMContentLoaded", function() {
         return coTiet !== undefined;
     }
 
-    // Xử lý nút "Bắt đầu điểm danh"
-    // Xử lý nút "Bắt đầu điểm danh"
+    // Nút Bắt đầu
     btnBatDau.addEventListener('click', function() {
         const lopData = selectLop.value;
         const ngay = inputNgay.value;
@@ -62,7 +62,6 @@ document.addEventListener("DOMContentLoaded", function() {
             return;
         }
 
-        // Bắt lỗi ngày tương lai (Sử dụng cách so sánh chuỗi YYYY-MM-DD để tránh lỗi múi giờ)
         const today = new Date();
         const yyyy = today.getFullYear();
         const mm = String(today.getMonth() + 1).padStart(2, '0');
@@ -74,7 +73,6 @@ document.addEventListener("DOMContentLoaded", function() {
             return;
         }
 
-        // Kiểm tra TKB
         const duocPhepDiemDanh = kiemTraTKB(lopData, ngay, tiet);
         if (!duocPhepDiemDanh) {
             const xacNhan = confirm("Bạn không được phân công dạy tiết này theo Thời khóa biểu.\nBạn chỉ có thể Xem trạng thái điểm danh.\nTiếp tục?");
@@ -88,17 +86,15 @@ document.addEventListener("DOMContentLoaded", function() {
         const ttTitle = isReadOnly ? "(Chỉ Xem)" : "";
         tableTitle.innerHTML = `Danh sách học sinh (Tiết ${tiet} - Ngày ${formatDate(ngay)}) - ${tenLop} ${ttTitle}`;
 
-        // Quản lý hiển thị nút bấm tùy theo quyền
-        btnCheckAll.style.display = isReadOnly ? 'none' : 'inline-block';
-        btnSave.style.display = isReadOnly ? 'none' : 'inline-block';
-        btnExportExcel.disabled = false;
+        if (btnCheckAll) btnCheckAll.style.display = isReadOnly ? 'none' : 'inline-block';
+        if (btnSave) btnSave.style.display = isReadOnly ? 'none' : 'inline-block';
+        if (btnExportExcel) btnExportExcel.disabled = false;
 
         statsRow.classList.remove('d-none');
         attendanceCard.classList.remove('d-none');
         
         tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4"><div class="spinner-border text-primary"></div></td></tr>';
 
-        // Gọi AJAX lấy dữ liệu
         const formData = new FormData();
         formData.append('action', 'get');
         formData.append('lopData', lopData);
@@ -113,6 +109,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 currentStudentList = res.data;
                 window.currentSchoolName = res.school_name; 
                 renderTable(currentStudentList);
+                if (statSiSo) statSiSo.innerText = currentStudentList.length;
                 updateStats();
             } else {
                 alert(res.message);
@@ -125,224 +122,255 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     });
 
-    // Render bảng HTML
-    function renderTable(data) {
+    // Render Bảng
+    // Render Bảng
+    function renderTable(data, mode) {
         tbody.innerHTML = '';
         if (data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Lớp chưa có học sinh.</td></tr>';
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">Không có học sinh trong danh sách.</td></tr>`;
             return;
         }
 
-        const disabledAttr = isReadOnly ? 'disabled' : '';
-        const readonlyAttr = isReadOnly ? 'readonly' : '';
-
-        data.forEach((student, index) => {
+        data.forEach((hs, index) => {
             const tr = document.createElement('tr');
+            tr.className = "align-middle"; 
             
-            if (student.trang_thai === 'vang khong phep') tr.className = 'row-absent-u';
-            else if (student.trang_thai === 'vang co phep') tr.className = 'row-absent-e';
-            
+            let htmlStatus = '';
+            const statuses = [
+                { val: 'co_mat', text: 'Có mặt' },
+                { val: 'vang_kp', text: 'K. Phép' },
+                { val: 'vang_cp', text: 'Có phép' },
+                { val: 'di_muon', text: 'Đi muộn' }
+            ];
+
+            statuses.forEach(s => {
+                let checked = '';
+                // Thêm thuộc tính checked nếu hs.trang_thai bằng với s.val
+                if (hs.trang_thai === s.val) {
+                     checked = 'checked';
+                } else if (mode === 'checkall' && s.val === 'co_mat') {
+                     checked = 'checked';
+                }
+
+                htmlStatus += `
+                    <label class="me-2 mb-1 mb-md-0">
+                        <input type="radio" name="status_${hs.ma_hs}" value="${s.val}" class="radio-status status-${hs.ma_hs}" ${checked} ${isReadOnly ? 'disabled' : ''}>
+                        <span class="status-label">${s.text}</span>
+                    </label>
+                `;
+            });
+
             tr.innerHTML = `
-                <td class="text-center text-muted fw-bold">${index + 1}</td>
-                <td class="fw-bold text-navy-bright">${student.ma_hs}</td>
-                <td class="fw-bold text-navy-dark">${student.ho} ${student.ten}</td>
-                <td>
-                    <div class="d-flex justify-content-center gap-2">
-                        <input type="radio" name="st_${student.ma_hs}" id="${student.ma_hs}_1" class="radio-status" value="co mat" ${student.trang_thai==='co mat'?'checked':''} ${disabledAttr}>
-                        <label for="${student.ma_hs}_1" class="status-label status-present" style="${isReadOnly ? 'cursor: not-allowed; opacity: 0.7;' : ''}">Có mặt</label>
-                        
-                        <input type="radio" name="st_${student.ma_hs}" id="${student.ma_hs}_2" class="radio-status" value="vang khong phep" ${student.trang_thai==='vang khong phep'?'checked':''} ${disabledAttr}>
-                        <label for="${student.ma_hs}_2" class="status-label status-absent-u" style="${isReadOnly ? 'cursor: not-allowed; opacity: 0.7;' : ''}">K. Phép</label>
-
-                        <input type="radio" name="st_${student.ma_hs}" id="${student.ma_hs}_3" class="radio-status" value="vang co phep" ${student.trang_thai==='vang co phep'?'checked':''} ${disabledAttr}>
-                        <label for="${student.ma_hs}_3" class="status-label status-absent-e" style="${isReadOnly ? 'cursor: not-allowed; opacity: 0.7;' : ''}">Có phép</label>
-
-                        <input type="radio" name="st_${student.ma_hs}" id="${student.ma_hs}_4" class="radio-status" value="di muon" ${student.trang_thai==='di muon'?'checked':''} ${disabledAttr}>
-                        <label for="${student.ma_hs}_4" class="status-label status-late" style="${isReadOnly ? 'cursor: not-allowed; opacity: 0.7;' : ''}">Đi muộn</label>
+                <td class="text-center fw-bold text-muted">${index + 1}</td>
+                <td class="fw-bold" style="color: inherit;">${hs.ma_hs}</td>
+                <td class="fw-semibold text-start" style="color: inherit;">${hs.ho} ${hs.ten}</td>
+                <td class="text-center">
+                    <div class="d-flex flex-wrap justify-content-center">
+                        ${htmlStatus}
                     </div>
                 </td>
                 <td>
-                    <input type="text" class="form-control form-control-sm note-input shadow-none" data-hs="${student.ma_hs}" value="${student.ghi_chu || ''}" placeholder="Nhập ghi chú..." ${readonlyAttr}>
+                    <input type="text" class="form-control form-control-sm note-input custom-input" data-hs="${hs.ma_hs}" value="${hs.ghi_chu || ''}" placeholder="Nhập ghi chú..." ${isReadOnly ? 'disabled' : ''}>
                 </td>
             `;
             tbody.appendChild(tr);
-
-            if (!isReadOnly) {
-                const radios = tr.querySelectorAll(`input[name="st_${student.ma_hs}"]`);
-                radios.forEach(r => r.addEventListener('change', function() {
-                    student.trang_thai = this.value;
-                    tr.className = (this.value === 'vang khong phep') ? 'row-absent-u' : (this.value === 'vang co phep') ? 'row-absent-e' : '';
-                    updateStats();
-                }));
-            }
         });
+        
+        document.querySelectorAll('.radio-status').forEach(el => {
+            el.addEventListener('change', updateStats);
+        });
+        updateStats();
     }
 
     // Đánh dấu tất cả có mặt
-    btnCheckAll.addEventListener('click', function() {
-        if (isReadOnly) return;
-        const radios = tbody.querySelectorAll('input[value="co mat"]');
-        radios.forEach(r => {
-            r.checked = true;
-            r.dispatchEvent(new Event('change'));
+    if (btnCheckAll) {
+        btnCheckAll.addEventListener('click', function (e) {
+            e.preventDefault();
+            // Đánh dấu check vào tất cả ô có value là 'co_mat'
+            document.querySelectorAll('.radio-status[value="co_mat"]').forEach(function (radio) {
+                radio.checked = true;
+            });
+            updateStats();
         });
-    });
-
-    function updateStats() {
-        let comat = 0, kophep = 0, cophep = 0;
-        currentStudentList.forEach(s => {
-            if (s.trang_thai === 'co mat' || s.trang_thai === 'di muon') comat++;
-            if (s.trang_thai === 'vang khong phep') kophep++;
-            if (s.trang_thai === 'vang co phep') cophep++;
-        });
-
-        statSiSo.textContent = currentStudentList.length;
-        statCoMat.textContent = comat;
-        statKhongPhep.textContent = kophep;
-        statCoPhep.textContent = cophep;
     }
 
-    btnSave.addEventListener('click', function() {
-        if (currentStudentList.length === 0 || isReadOnly) return;
+    // Hàm Cập nhật Thống kê Sĩ số
+    function updateStats() {
+        let coMat = 0;
+        let khongPhep = 0;
+        let coPhep = 0;
 
-        const hocSinhChuaDiemDanh = currentStudentList.filter(s => s.trang_thai === '');
-        if (hocSinhChuaDiemDanh.length > 0) {
-            alert(`Vui lòng chọn trạng thái điểm danh cho tất cả học sinh!\nCòn ${hocSinhChuaDiemDanh.length} học sinh chưa được điểm danh.`);
-            return;
-        }
-
-        const noteInputs = tbody.querySelectorAll('.note-input');
-        noteInputs.forEach(input => {
-            const hsID = input.getAttribute('data-hs');
-            const hsObj = currentStudentList.find(s => s.ma_hs === hsID);
-            if (hsObj) hsObj.ghi_chu = input.value;
+        document.querySelectorAll('.radio-status:checked').forEach(function (radio) {
+            if (radio.value === 'co_mat' || radio.value === 'di_muon') {
+                coMat++;
+            } else if (radio.value === 'vang_kp') {
+                khongPhep++;
+            } else if (radio.value === 'vang_cp') {
+                coPhep++;
+            }
         });
 
-        const formData = new FormData();
-        formData.append('action', 'save');
-        formData.append('lopData', selectLop.value);
-        formData.append('ngay', inputNgay.value);
-        formData.append('tiet', selectTiet.value);
-        formData.append('namHoc', namHoc);
-        formData.append('attendanceData', JSON.stringify(currentStudentList));
+        if (statCoMat) statCoMat.innerText = coMat;
+        if (statKhongPhep) statKhongPhep.innerText = khongPhep;
+        if (statCoPhep) statCoPhep.innerText = coPhep;
+    }
 
-        fetch('ajax_attendance.php', { method: 'POST', body: formData })
-        .then(res => res.json())
-        .then(res => {
-            alert(res.message);
-        });
-    });
+    // Lưu điểm danh
+    if (btnSave) {
+        btnSave.addEventListener('click', function() {
+            if (currentStudentList.length === 0 || isReadOnly) return;
 
-    // XUẤT EXCEL THEO YÊU CẦU ĐỊNH DẠNG "X" VÀ CÓ HEADER
-    btnExportExcel.addEventListener('click', function() {
-        if (typeof XLSX === 'undefined' || currentStudentList.length === 0) return;
+            // Xây dựng mảng dữ liệu lấy trực tiếp từ giao diện để lưu
+            const listToSave = [];
+            let hasUnchecked = false;
 
-        const tenLop = selectLop.options[selectLop.selectedIndex].text;
-        const truong = window.currentSchoolName ? window.currentSchoolName.toUpperCase() : "TRƯỜNG TIỂU HỌC";
-        const ngay = inputNgay.value;
-        const tiet = selectTiet.value;
-        
-        // Chuyển format yyyy-mm-dd sang dd/mm/yyyy
-        const formattedDate = formatDate(ngay);
-
-        let excelData = [
-            [truong, "", "", "", "", "", "", ""],
-            [`ĐIỂM DANH ${tenLop.toUpperCase()}`, "", "", "", "", "", "", ""],
-            [`Ngày: ${formattedDate} - Tiết: ${tiet}`, "", "", "", "", "", "", ""],
-            ["", "", "", "", "", "", "", ""],
-            ["STT", "Mã HS", "Họ và tên", "Có mặt", "K.Phép", "Có phép", "Đi muộn", "Ghi chú"]
-        ];
-
-        currentStudentList.forEach((s, i) => {
-            excelData.push([
-                i + 1, 
-                s.ma_hs, 
-                `${s.ho} ${s.ten}`,
-                s.trang_thai === 'co mat' ? 'x' : '',
-                s.trang_thai === 'vang khong phep' ? 'x' : '',
-                s.trang_thai === 'vang co phep' ? 'x' : '',
-                s.trang_thai === 'di muon' ? 'x' : '',
-                s.ghi_chu || ''
-            ]);
-        });
-
-        const ws = XLSX.utils.aoa_to_sheet(excelData);
-        
-        // Gộp ô (Merge Cells) cho phần header
-        ws['!merges'] = [
-            { s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }, // Tên trường
-            { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } }, // Tiêu đề ĐIỂM DANH LỚP...
-            { s: { r: 2, c: 0 }, e: { r: 2, c: 7 } }  // Ngày... Tiết...
-        ];
-
-        // Độ rộng cột
-        ws['!cols'] = [{ wpx: 40 }, { wpx: 80 }, { wpx: 150 }, { wpx: 60 }, { wpx: 60 }, { wpx: 60 }, { wpx: 60 }, { wpx: 120 }];
-        
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "DiemDanh");
-        XLSX.writeFile(wb, `Diem_Danh_${tenLop.replace(/\s+/g, '_')}_Tiet${tiet}_${ngay}.xlsx`);
-    });
-
-// IMPORT EXCEL VÀ SÁNG ĐÈN
-    importExcel.addEventListener('change', function(e) {
-        if (currentStudentList.length === 0) {
-            alert("Vui lòng Bắt đầu điểm danh lớp cần import trước!");
-            importExcel.value = "";
-            return;
-        }
-
-        const file = e.target.files[0];
-        const reader = new FileReader();
-
-        reader.onload = function(e) {
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, {type: 'array'});
-            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-            const jsonData = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
-
-            // Tìm index dòng chứa Tiêu đề bảng (có chữ "Mã HS" hoặc "STT")
-            let startRow = 1;
-            for (let i = 0; i < jsonData.length; i++) {
-                if (jsonData[i] && (jsonData[i][1] === "Mã HS" || jsonData[i][0] === "STT")) {
-                    startRow = i + 1; // Dữ liệu học sinh sẽ bắt đầu từ dòng kế tiếp
-                    break;
+            currentStudentList.forEach(hs => {
+                const checkedRadio = tbody.querySelector(`input[name="status_${hs.ma_hs}"]:checked`);
+                if (!checkedRadio) {
+                    hasUnchecked = true;
+                } else {
+                    const noteInput = tbody.querySelector(`.note-input[data-hs="${hs.ma_hs}"]`);
+                    listToSave.push({
+                        ma_hs: hs.ma_hs,
+                        trang_thai: checkedRadio.value,
+                        ghi_chu: noteInput ? noteInput.value : ''
+                    });
                 }
+            });
+
+            if (hasUnchecked) {
+                alert(`Vui lòng chọn trạng thái điểm danh cho TẤT CẢ học sinh trước khi lưu!`);
+                return;
             }
 
-            // Quét dữ liệu từ dòng startRow
-            for (let i = startRow; i < jsonData.length; i++) {
-                const row = jsonData[i];
-                if (!row || !row[1]) continue; // Bỏ qua dòng trống hoặc không có mã HS
+            const formData = new FormData();
+            formData.append('action', 'save');
+            formData.append('lopData', selectLop.value);
+            formData.append('ngay', inputNgay.value);
+            formData.append('tiet', selectTiet.value);
+            formData.append('namHoc', namHoc);
+            formData.append('attendanceData', JSON.stringify(listToSave));
 
-                const hsID = row[1];
-                let status = '';
+            fetch('ajax_attendance.php', { method: 'POST', body: formData })
+            .then(res => res.json())
+            .then(res => {
+                alert(res.message);
+            });
+        });
+    }
 
-                if (row[3] === 'x' || row[3] === 'X') status = 'co mat';
-                else if (row[4] === 'x' || row[4] === 'X') status = 'vang khong phep';
-                else if (row[5] === 'x' || row[5] === 'X') status = 'vang co phep';
-                else if (row[6] === 'x' || row[6] === 'X') status = 'di muon';
+    // Export Excel
+    if (btnExportExcel) {
+        btnExportExcel.addEventListener('click', function() {
+            if (typeof XLSX === 'undefined' || currentStudentList.length === 0) return;
 
-                const note = row[7] || '';
+            const tenLop = selectLop.options[selectLop.selectedIndex].text;
+            const truong = window.currentSchoolName ? window.currentSchoolName.toUpperCase() : "TRƯỜNG TIỂU HỌC";
+            const ngay = inputNgay.value;
+            const tiet = selectTiet.value;
+            const formattedDate = formatDate(ngay);
 
-                // Cập nhật trên giao diện
-                const tr = tbody.querySelector(`input[name="st_${hsID}"]`)?.closest('tr');
-                if (tr) {
-                    if (status !== '') {
-                        const radio = tr.querySelector(`input[value="${status}"]`);
-                        if (radio) {
-                            radio.checked = true;
-                            radio.dispatchEvent(new Event('change')); 
-                        }
+            let excelData = [
+                [truong, "", "", "", "", "", "", ""],
+                [`ĐIỂM DANH ${tenLop.toUpperCase()}`, "", "", "", "", "", "", ""],
+                [`Ngày: ${formattedDate} - Tiết: ${tiet}`, "", "", "", "", "", "", ""],
+                ["", "", "", "", "", "", "", ""],
+                ["STT", "Mã HS", "Họ và tên", "Có mặt", "K.Phép", "Có phép", "Đi muộn", "Ghi chú"]
+            ];
+
+            currentStudentList.forEach((s, i) => {
+                const checkedRadio = tbody.querySelector(`input[name="status_${s.ma_hs}"]:checked`);
+                let statusVal = checkedRadio ? checkedRadio.value : (s.trang_thai || '');
+                const noteInput = tbody.querySelector(`.note-input[data-hs="${s.ma_hs}"]`);
+                let noteVal = noteInput ? noteInput.value : (s.ghi_chu || '');
+
+                excelData.push([
+                    i + 1, 
+                    s.ma_hs, 
+                    `${s.ho} ${s.ten}`,
+                    statusVal === 'co_mat' ? 'x' : '',
+                    statusVal === 'vang_kp' ? 'x' : '',
+                    statusVal === 'vang_cp' ? 'x' : '',
+                    statusVal === 'di_muon' ? 'x' : '',
+                    noteVal
+                ]);
+            });
+
+            const ws = XLSX.utils.aoa_to_sheet(excelData);
+            
+            ws['!merges'] = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }, 
+                { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } }, 
+                { s: { r: 2, c: 0 }, e: { r: 2, c: 7 } }  
+            ];
+
+            ws['!cols'] = [{ wpx: 40 }, { wpx: 80 }, { wpx: 150 }, { wpx: 60 }, { wpx: 60 }, { wpx: 60 }, { wpx: 60 }, { wpx: 120 }];
+            
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "DiemDanh");
+            XLSX.writeFile(wb, `Diem_Danh_${tenLop.replace(/\s+/g, '_')}_Tiet${tiet}_${ngay}.xlsx`);
+        });
+    }
+
+    // Import Excel
+    if (importExcel) {
+        importExcel.addEventListener('change', function(e) {
+            if (currentStudentList.length === 0) {
+                alert("Vui lòng Bắt đầu điểm danh lớp cần import trước!");
+                importExcel.value = "";
+                return;
+            }
+
+            const file = e.target.files[0];
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const jsonData = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
+
+                let startRow = 1;
+                for (let i = 0; i < jsonData.length; i++) {
+                    if (jsonData[i] && (jsonData[i][1] === "Mã HS" || jsonData[i][0] === "STT")) {
+                        startRow = i + 1; 
+                        break;
                     }
-                    const noteInput = tr.querySelector('.note-input');
-                    if (noteInput) noteInput.value = note;
                 }
-            }
-            alert("Đã import dữ liệu thành công! Hãy kiểm tra và nhấn Lưu.");
-            importExcel.value = ""; 
-        };
-        reader.readAsArrayBuffer(file);
-    });
+
+                for (let i = startRow; i < jsonData.length; i++) {
+                    const row = jsonData[i];
+                    if (!row || !row[1]) continue; 
+
+                    const hsID = row[1];
+                    let status = '';
+
+                    if (row[3] === 'x' || row[3] === 'X') status = 'co_mat';
+                    else if (row[4] === 'x' || row[4] === 'X') status = 'vang_kp';
+                    else if (row[5] === 'x' || row[5] === 'X') status = 'vang_cp';
+                    else if (row[6] === 'x' || row[6] === 'X') status = 'di_muon';
+
+                    const note = row[7] || '';
+
+                    const tr = tbody.querySelector(`input[name="status_${hsID}"]`)?.closest('tr');
+                    if (tr) {
+                        if (status !== '') {
+                            const radio = tr.querySelector(`input[value="${status}"]`);
+                            if (radio) {
+                                radio.checked = true;
+                            }
+                        }
+                        const noteInput = tr.querySelector('.note-input');
+                        if (noteInput) noteInput.value = note;
+                    }
+                }
+                updateStats();
+                alert("Đã import dữ liệu thành công! Hãy kiểm tra và nhấn Lưu.");
+                importExcel.value = ""; 
+            };
+            reader.readAsArrayBuffer(file);
+        });
+    }
 
     function formatDate(dateStr) {
         const parts = dateStr.split('-');

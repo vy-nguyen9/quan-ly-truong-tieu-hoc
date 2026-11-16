@@ -58,15 +58,15 @@ document.addEventListener("DOMContentLoaded", function() {
                 if(statusChot && btnChotHocBaToanLop) {
                     statusChot.classList.remove('d-none');
                     if(daChotLop) {
-                        statusChot.className = 'status-badge status-da-chot mt-1';
-                        statusChot.innerHTML = 'Đã ký & chốt';
+                        statusChot.className = 'fw-bold text-success mt-1';
+                        statusChot.innerHTML = 'Đã chốt toàn lớp';
                         btnChotHocBaToanLop.classList.add('d-none');
                     } else {
-                        statusChot.className = 'status-badge status-chua-chot mt-1';
-                        statusChot.innerHTML = 'Chưa chốt';
+                        statusChot.className = 'fw-bold text-muted mt-1';
+                        statusChot.innerHTML = 'Chưa chốt toàn lớp';
                         btnChotHocBaToanLop.classList.remove('d-none');
                         btnChotHocBaToanLop.disabled = false;
-                        btnChotHocBaToanLop.innerHTML = 'Ký chốt cả lớp';
+                        btnChotHocBaToanLop.innerHTML = '<i class="fa-solid fa-file-signature me-1"></i> Ký chốt cả lớp';
                     }
                 }
 
@@ -83,7 +83,6 @@ document.addEventListener("DOMContentLoaded", function() {
 
     function renderTable(dsHocSinh, daChotLop) {
         tbody.innerHTML = '';
-        // Đã xóa Khối học và Lớp học nên gộp cột còn 6
         if(dsHocSinh.length === 0) {
             tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Không tìm thấy học sinh nào.</td></tr>';
             return;
@@ -92,36 +91,34 @@ document.addEventListener("DOMContentLoaded", function() {
         dsHocSinh.forEach((hs, idx) => {
             const tr = document.createElement('tr');
             
-            let trangThaiBadge = '';
-            // Nút "Xem", không icon
-            let btnAction = `<a href="transcript_view.php?hs=${hs.ma_hs}&lop=${currentLop}" target="_blank" class="btn btn-sm btn-outline-primary mb-1 me-1">Xem</a>`;
+            let trangThaiText = '';
+            let btnAction = `<a href="transcript_view.php?hs=${hs.ma_hs}&lop=${currentLop}" target="_blank" class="btn btn-sm custom-btn-outline mb-1 me-1 px-3">Xem</a>`;
             
+            // BỎ HẾT ICON, CHƯA CHỐT THÀNH MÀU XÁM (text-muted)
             if (hs.da_chot == 1) {
-                // Trạng thái đã chốt đồng bộ với màu Navy Bright
-                trangThaiBadge = `<span class="badge bg-navy-bright bg-opacity-10 text-navy-bright border border-navy-bright px-2 py-1 mb-1">Đã ký & Chốt</span><br>`;
+                trangThaiText = `<span class="text-success fw-bold d-block mb-1">Đã ký & Chốt</span>`;
             } else {
-                trangThaiBadge = `<span class="badge bg-warning bg-opacity-10 text-warning border border-warning px-2 py-1 mb-1">Chưa chốt</span><br>`;
+                trangThaiText = `<span class="text-muted fw-bold d-block mb-1">Chưa chốt</span>`;
                 if(!daChotLop) {
-                    // Nút Ký màu xanh Navy
-                    btnAction += `<button class="btn btn-sm btn-navy-bright mb-1 me-1" onclick="kyChotCaNhan('${hs.ma_hs}')">Ký</button>`;
+                    btnAction += `<button class="btn btn-sm btn-navy-bright mb-1 me-1 px-3" onclick="kyChotCaNhan('${hs.ma_hs}')">Ký</button>`;
                 }
             }
 
-            // Nút Yêu cầu chuyển trường outline đỏ (để dễ nhìn thấy rủi ro)
-            btnAction += `<button class="btn btn-sm btn-outline-danger mb-1 me-1" onclick="yeuCauChuyenTruong('${hs.ma_hs}', '${hs.ho} ${hs.ten}')">Chuyển</button>`;
+            btnAction += `<button class="btn btn-sm custom-btn-outline mb-1 me-1 px-3" onclick="yeuCauChuyenTruong('${hs.ma_hs}', '${hs.ho} ${hs.ten}')">Chuyển</button>`;
 
+            // CHỮ "ĐƯỢC LÊN LỚP" CHUYỂN VỀ MÀU NAVY (sáng trong darkmode)
             let statusLenLop = (hs.duoc_len_lop == 1) 
-                ? `<span class="badge bg-navy-bright text-white">Được lên lớp</span>` 
-                : `<span class="badge bg-secondary text-white">Chưa xét/Ở lại</span>`;
+                ? `<span class="fw-bold small d-block" style="color: var(--navy-bright);">Được lên lớp</span>` 
+                : `<span class="text-muted fw-semibold small d-block">Chưa xét/Ở lại</span>`;
 
             let ngaySinhStr = hs.ngay_sinh ? new Date(hs.ngay_sinh).toLocaleDateString('vi-VN') : '---';
 
             tr.innerHTML = `
                 <td class="fw-bold text-muted">${idx + 1}</td>
-                <td><span class="badge bg-light text-dark border border-secondary-subtle">${hs.ma_hs}</span></td>
-                <td class="fw-semibold student-name text-start">${hs.ho} ${hs.ten}</td>
+                <td class="fw-bold" style="color: inherit;">${hs.ma_hs}</td>
+                <td class="fw-semibold student-name text-start" style="color: inherit;">${hs.ho} ${hs.ten}</td>
                 <td class="small text-muted">${ngaySinhStr}</td>
-                <td>${trangThaiBadge} ${statusLenLop}</td>
+                <td>${trangThaiText}${statusLenLop}</td>
                 <td class="text-start">${btnAction}</td>
             `;
             tbody.appendChild(tr);

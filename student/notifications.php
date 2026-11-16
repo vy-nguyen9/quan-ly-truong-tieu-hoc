@@ -20,6 +20,7 @@ mysqli_stmt_bind_param($stmt_truong, "s", $ma_hs);
 mysqli_stmt_execute($stmt_truong);
 $truong_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_truong));
 $ma_truong = $truong_info['ma_truong'] ?? '';
+date_default_timezone_set('Asia/Ho_Chi_Minh');
 
 // 2. Lấy danh sách thông báo (Gửi đích danh HOẶC Gửi chung cho toàn trường / đối tượng 'hs')
 $sql_noti = "

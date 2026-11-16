@@ -45,13 +45,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Lấy trạng thái chốt 
         $da_chot_lop = 0;
         if(count($students) > 0) {
-            $ma_hs_test = $students[0]['ma_hs'];
-            $sql_check = "SELECT da_chot FROM hoc_ba WHERE ma_hoc_sinh = ? AND ma_nam = ? LIMIT 1";
+            $sql_check = "SELECT COUNT(*) as so_luong_chot FROM hoc_ba hb JOIN hoc_sinh_lop hsl ON hb.ma_hoc_sinh = hsl.ma_hoc_sinh WHERE hsl.ma_nam = ? AND hsl.khoi = ? AND hsl.ma_nhom_lop = ? AND hsl.stt = ? AND hsl.ma_truong = ? AND hb.ma_nam = ? AND hb.da_chot = 1";
             $stmt_check = mysqli_prepare($conn, $sql_check);
-            mysqli_stmt_bind_param($stmt_check, "ss", $ma_hs_test, $namHoc);
+            mysqli_stmt_bind_param($stmt_check, "ssssss", $namHoc, $lopData[0], $lopData[1], $lopData[2], $lopData[3], $namHoc);
             mysqli_stmt_execute($stmt_check);
             $res_check = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_check));
-            if($res_check) $da_chot_lop = $res_check['da_chot'];
+            
+            // Chỉ khi 100% học sinh trong danh sách hiện tại đều đã chốt thì mới ẩn nút "Ký chốt cả lớp"
+            if ($res_check && $res_check['so_luong_chot'] == count($students)) {
+                $da_chot_lop = 1;
+            }
         }
 
         // Lấy trạng thái chốt riêng lẻ
@@ -117,29 +120,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
 
+        // Lấy danh sách Môn Học Bắt Buộc cho Khối này
+        $sql_mon_khoi = "SELECT ma_mon FROM mon_hoc_khoi WHERE khoi = ?";
+        $stmt_mon_khoi = mysqli_prepare($conn, $sql_mon_khoi);
+        mysqli_stmt_bind_param($stmt_mon_khoi, "i", $khoi);
+        mysqli_stmt_execute($stmt_mon_khoi);
+        $mon_bat_buoc = array_column(mysqli_fetch_all(mysqli_stmt_get_result($stmt_mon_khoi), MYSQLI_ASSOC), 'ma_mon');
+        $tong_so_mon_can_nhap = count($mon_bat_buoc);
+
         mysqli_begin_transaction($conn);
         try {
             foreach ($ds_hoc_sinh as $hs) {
                 $ma_hs = $hs['ma_hoc_sinh'];
                 
-                // Thuật toán xét lên lớp
-                $sql_dmon = "SELECT ma_mon_hoc, diem_cuoi_ky, muc_dat_cuoi_ky FROM danh_gia_mon_hoc WHERE ma_hoc_sinh = ? AND ma_nam = ? AND hoc_ky = 'HK2'";
+                // Thu thập điểm của học sinh (Kỳ 2)
+                $sql_dmon = "SELECT ma_mon_hoc, diem_cuoi_ky, muc_dat_cuoi_ky, nhan_xet_cuoi_ky FROM danh_gia_mon_hoc WHERE ma_hoc_sinh = ? AND ma_nam = ? AND hoc_ky = 'HK2'";
                 $stmt_dm = mysqli_prepare($conn, $sql_dmon);
                 mysqli_stmt_bind_param($stmt_dm, "ss", $ma_hs, $namHoc);
                 mysqli_stmt_execute($stmt_dm);
                 $diem_mon = mysqli_fetch_all(mysqli_stmt_get_result($stmt_dm), MYSQLI_ASSOC);
 
-                $diem_toan = null; $diem_tv = null;
-                $so_mon_c = 0; $so_mon_t = 0; $tong_mon = 0;
-                foreach($diem_mon as $dm) {
-                    $tong_mon++;
-                    if($dm['ma_mon_hoc'] == 'TOAN') $diem_toan = $dm['diem_cuoi_ky'];
-                    if($dm['ma_mon_hoc'] == 'TV') $diem_tv = $dm['diem_cuoi_ky'];
-                    if($dm['muc_dat_cuoi_ky'] == 'C') $so_mon_c++;
-                    if($dm['muc_dat_cuoi_ky'] == 'T') $so_mon_t++;
+                $so_mon_c = 0; $so_mon_t = 0; $mon_da_nhap = 0;
+                $diem_thap_nhat = 10; $has_diem = false;
+                
+                // Lấy hình thức đánh giá từ CSDL kết hợp với khối học hiện tại
+                $sql_hinh_thuc = "SELECT ma_mon, hinh_thuc_danh_gia FROM mon_hoc";
+                $res_ht = mysqli_query($conn, $sql_hinh_thuc);
+                $mon_co_diem = [];
+                
+                while($row_ht = mysqli_fetch_assoc($res_ht)) {
+                    if ($row_ht['hinh_thuc_danh_gia'] === 'diem_va_chu') {
+                        $mon_co_diem[] = $row_ht['ma_mon'];
+                    } elseif ($row_ht['hinh_thuc_danh_gia'] === 'diem_va_chu_tu_k3' && in_array($khoi, [3, 4, 5])) {
+                        $mon_co_diem[] = $row_ht['ma_mon'];
+                    } elseif ($row_ht['hinh_thuc_danh_gia'] === 'diem_va_chu_tu_k4' && in_array($khoi, [4, 5])) {
+                        $mon_co_diem[] = $row_ht['ma_mon'];
+                    }
                 }
 
-                $sql_dpcnl = "SELECT muc_dat FROM danh_gia_pcnl WHERE ma_hoc_sinh = ? AND ma_nam = ? AND hoc_ky = 'HK2'";
+                foreach($diem_mon as $dm) {
+                    if (!in_array($dm['ma_mon_hoc'], $mon_bat_buoc)) continue;
+                    
+                    $co_muc_dat = !empty($dm['muc_dat_cuoi_ky']);
+                    $can_diem = in_array($dm['ma_mon_hoc'], $mon_co_diem);
+                    $co_diem = ($dm['diem_cuoi_ky'] !== null && trim($dm['diem_cuoi_ky']) !== '');
+                    $co_nhan_xet = (trim($dm['nhan_xet_cuoi_ky']) !== '');
+
+                    // FIX TẬN GỐC: Học bạ yêu cầu phải có đủ Mức đạt + Nhận xét + (Điểm nếu là môn cho điểm) mới tính là đã nhập
+                    if ($co_muc_dat && $co_nhan_xet && (!$can_diem || $co_diem)) {
+                        $mon_da_nhap++;
+                        if($dm['muc_dat_cuoi_ky'] === 'C') $so_mon_c++;
+                        elseif($dm['muc_dat_cuoi_ky'] === 'T') $so_mon_t++;
+                    }
+                    
+                    // Chỉ lấy điểm của các môn có yêu cầu điểm số để xét danh hiệu
+                    if($can_diem && $co_diem) {
+                        $has_diem = true;
+                        if ((float)$dm['diem_cuoi_ky'] < $diem_thap_nhat) {
+                            $diem_thap_nhat = (float)$dm['diem_cuoi_ky'];
+                        }
+                    }
+                }
+
+                // Thu thập PCNL (Đã bổ sung truy vấn lấy nhan_xet_cuoi_ky)
+                $sql_dpcnl = "SELECT ma_pcnl, muc_dat_cuoi_ky as muc_dat, nhan_xet_cuoi_ky as nhan_xet FROM danh_gia_pcnl WHERE ma_hoc_sinh = ? AND ma_nam = ? AND hoc_ky = 'HK2'";
                 $stmt_dp = mysqli_prepare($conn, $sql_dpcnl);
                 mysqli_stmt_bind_param($stmt_dp, "ss", $ma_hs, $namHoc);
                 mysqli_stmt_execute($stmt_dp);
@@ -147,28 +191,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $so_pcnl_c = 0; $so_pcnl_t = 0; $tong_pcnl = 0;
                 foreach($diem_pcnl as $dp) {
-                    $tong_pcnl++;
-                    if($dp['muc_dat'] == 'C') $so_pcnl_c++;
-                    if($dp['muc_dat'] == 'T') $so_pcnl_t++;
-                }
-
-                // Check nhập đủ
-                if ($diem_toan === null || $diem_tv === null || $tong_mon < 2 || $tong_pcnl < 8) {
-                    throw new Exception("Học sinh [{$ma_hs}] chưa nhập đủ điểm HK2. Không thể chốt.");
-                }
-
-                $len_lop = 0;
-                $danh_hieu = '';
-                // Logic thông tư 27 (Cơ bản)
-                if ($diem_toan >= 5 && $diem_tv >= 5 && $so_mon_c == 0 && $so_pcnl_c == 0) {
-                    $len_lop = 1;
-                    if ($diem_toan >= 9 && $diem_tv >= 9 && $so_mon_t == $tong_mon && $so_pcnl_t == $tong_pcnl) {
-                        $danh_hieu = 'Hoàn thành Xuất sắc';
-                    } elseif ($diem_toan >= 7 && $diem_tv >= 7) {
-                        $danh_hieu = 'Học sinh Tiêu biểu';
+                    if (in_array($dp['ma_pcnl'], ['PCNL01','PCNL02','PCNL03','PCNL04','PCNL05','PCNL06','PCNL07','PCNL08'])) {
+                        // FIX: Yêu cầu PCNL phải có ĐỦ cả Mức đạt VÀ Nhận xét mới tính là đã nhập
+                        if (!empty($dp['muc_dat']) && trim($dp['nhan_xet']) !== '') {
+                            $tong_pcnl++;
+                            if($dp['muc_dat'] === 'C') $so_pcnl_c++;
+                            elseif($dp['muc_dat'] === 'T') $so_pcnl_t++;
+                        }
                     }
                 }
+
+                // Đếm ngày nghỉ để ghi vào CSDL chốt học bạ
+                $sql_dd = "
+                    SELECT SUM(buoi_nghi_sang + buoi_nghi_chieu) / 2.0 AS tong_ngay_nghi
+                    FROM (
+                        SELECT 
+                            CASE WHEN COUNT(CASE WHEN tiet_hoc BETWEEN 1 AND 4 THEN 1 END) > 0 
+                                 AND COUNT(CASE WHEN tiet_hoc BETWEEN 1 AND 4 AND LOWER(trang_thai) NOT LIKE '%vắng%' THEN 1 END) = 0 
+                            THEN 1 ELSE 0 END AS buoi_nghi_sang,
+                            CASE WHEN COUNT(CASE WHEN tiet_hoc BETWEEN 5 AND 8 THEN 1 END) > 0 
+                                 AND COUNT(CASE WHEN tiet_hoc BETWEEN 5 AND 8 AND LOWER(trang_thai) NOT LIKE '%vắng%' THEN 1 END) = 0 
+                            THEN 1 ELSE 0 END AS buoi_nghi_chieu
+                        FROM diem_danh WHERE ma_hoc_sinh = ? AND ma_nam = ? GROUP BY ngay
+                    ) AS tk
+                ";
+                $stmt_dd = mysqli_prepare($conn, $sql_dd);
+                mysqli_stmt_bind_param($stmt_dd, "ss", $ma_hs, $namHoc);
+                mysqli_stmt_execute($stmt_dd);
+                $res_dd = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dd));
+                $tong_ngay_nghi = $res_dd['tong_ngay_nghi'] !== null ? (float)$res_dd['tong_ngay_nghi'] : 0;
+
+                // 1. Kiểm tra Nhập đủ
+                if ($mon_da_nhap < $tong_so_mon_can_nhap || $tong_pcnl < 8) {
+                    throw new Exception("Học sinh [{$ma_hs}] chưa đủ điểm HK2 để xét. (Môn: {$mon_da_nhap}/{$tong_so_mon_can_nhap} | PCNL: {$tong_pcnl}/8) - Vui lòng kiểm tra lại ô Nhận xét hoặc Điểm số.");
+                }
+
+                // 2. Thuật toán Xếp loại 
+                $len_lop = 0;
+                $danh_hieu = '';
                 
+                // Nếu nghỉ từ 45 ngày trở xuống mới được xét lên lớp và xét học lực
+                if ($tong_ngay_nghi <= 45) {
+                    if ($so_mon_c == 0 && $so_pcnl_c == 0 && (!$has_diem || $diem_thap_nhat >= 5)) {
+                        $len_lop = 1; 
+                        
+                        if ($so_mon_t == $tong_so_mon_can_nhap && $so_pcnl_t == 8 && $has_diem && $diem_thap_nhat >= 9) {
+                            $danh_hieu = 'Học sinh Xuất sắc';
+                        } elseif ($so_mon_t == $tong_so_mon_can_nhap && $so_pcnl_t == 8 && $has_diem && $diem_thap_nhat >= 7) {
+                            $danh_hieu = 'Học sinh Tiêu biểu';
+                        }
+                    }
+                }
+
                 $ma_hb = "HB_" . $ma_hs . "_" . str_replace('-', '', $namHoc); 
                 
                 $sql_up_hb = "

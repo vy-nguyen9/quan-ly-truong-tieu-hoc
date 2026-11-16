@@ -111,7 +111,7 @@ $danh_sach_lop = mysqli_fetch_all(mysqli_stmt_get_result($stmt_lop), MYSQLI_ASSO
     <!-- Bảng danh sách học sinh -->
     <div class="card border-0 shadow-sm list-card">
         <div class="card-header bg-transparent border-bottom pt-3 pb-2 d-flex justify-content-between align-items-center">
-            <h6 class="mb-0 fw-bold" id="tableTitle"><i class="fa-solid fa-list me-2"></i>Danh sách học sinh</h6>
+            <h6 class="mb-0 fw-bold" id="tableTitle">Danh sách học sinh</h6>
             <span class="badge bg-navy-medium rounded-pill px-3 py-2" id="studentCount">Sĩ số: 0</span>
         </div>
         <div class="card-body p-0">

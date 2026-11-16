@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", function () {
     const selectMon = document.getElementById('monHoc');
     const selectLop = document.getElementById('lopHoc');
     const selectNam = document.getElementById('namHoc');
@@ -11,10 +11,10 @@ document.addEventListener("DOMContentLoaded", function() {
     let currentStudentData = [];
 
     // 1. Bắt sự kiện chọn Môn học
-    selectMon.addEventListener('change', function() {
+    selectMon.addEventListener('change', function () {
         const maMon = this.value;
         selectLop.innerHTML = '<option value="">-- Chọn lớp --</option>';
-        
+
         if (maMon === "") {
             selectLop.disabled = true;
             resetTable();
@@ -22,10 +22,10 @@ document.addEventListener("DOMContentLoaded", function() {
         }
 
         selectLop.disabled = false;
-        
+
         const lopCuaMon = window.dsLopPhanCong.filter(lop => lop.ma_mon === maMon);
         const uniqueClasses = new Set();
-        
+
         lopCuaMon.forEach(lop => {
             const classValue = `${lop.khoi}_${lop.ma_nhom_lop}_${lop.stt}`;
             if (!uniqueClasses.has(classValue)) {
@@ -40,7 +40,7 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 
     // 2. Bắt sự kiện chọn Lớp -> Load học sinh
-    selectLop.addEventListener('change', function() {
+    selectLop.addEventListener('change', function () {
         const lopData = this.value;
         const namHoc = selectNam.value;
 
@@ -63,32 +63,32 @@ document.addEventListener("DOMContentLoaded", function() {
             method: 'POST',
             body: formData
         })
-        .then(response => response.json())
-        .then(res => {
-            if (res.status === 'success') {
-                currentStudentData = res.data;
-                // Lưu lại thông tin Trường và GVCN để xuất file
-                window.currentSchoolName = res.school_name.toUpperCase();
-                window.currentTeacherName = res.teacher_name;
+            .then(response => response.json())
+            .then(res => {
+                if (res.status === 'success') {
+                    currentStudentData = res.data;
+                    // Lưu lại thông tin Trường và GVCN để xuất file
+                    window.currentSchoolName = res.school_name.toUpperCase();
+                    window.currentTeacherName = res.teacher_name;
 
-                renderTable(currentStudentData);
-                studentCount.textContent = `Sĩ số: ${currentStudentData.length}`;
-                
-                if(currentStudentData.length > 0) {
-                    btnExport.disabled = false;
-                    btnPrint.disabled = false;
+                    renderTable(currentStudentData);
+                    studentCount.textContent = `Sĩ số: ${currentStudentData.length}`;
+
+                    if (currentStudentData.length > 0) {
+                        btnExport.disabled = false;
+                        btnPrint.disabled = false;
+                    } else {
+                        btnExport.disabled = true;
+                        btnPrint.disabled = true;
+                    }
                 } else {
-                    btnExport.disabled = true;
-                    btnPrint.disabled = true;
+                    alert("Lỗi: " + res.message);
                 }
-            } else {
-                alert("Lỗi: " + res.message);
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-4">Lỗi kết nối dữ liệu!</td></tr>';
-        });
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-4">Lỗi kết nối dữ liệu!</td></tr>';
+            });
     });
 
     function resetTable() {
@@ -102,6 +102,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     function renderTable(data) {
         tbody.innerHTML = '';
+
         if (data.length === 0) {
             tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">Lớp này hiện chưa có học sinh.</td></tr>';
             return;
@@ -109,19 +110,21 @@ document.addEventListener("DOMContentLoaded", function() {
 
         data.forEach((student, index) => {
             const tr = document.createElement('tr');
+
             tr.innerHTML = `
-                <td class="text-center fw-semibold text-secondary">${index + 1}</td>
-                <td class="fw-bold">${student.ho} ${student.ten}</td>
-                <td class="text-center">${student.gioi_tinh}</td>
-                <td class="text-center">${student.ngay_sinh}</td>
-                <td></td>
-            `;
+            <td class="text-center fw-semibold text-secondary">${index + 1}</td>
+            <td class="fw-bold">${student.ho} ${student.ten}</td>
+            <td class="text-center">${student.gioi_tinh}</td>
+            <td class="text-center">${student.ngay_sinh}</td>
+            <td></td>
+        `;
+
             tbody.appendChild(tr);
         });
     }
 
     // 3. XUẤT FILE EXCEL
-    btnExport.addEventListener('click', function() {
+    btnExport.addEventListener('click', function () {
         if (typeof XLSX === 'undefined') {
             alert("Vui lòng đợi tải thư viện Excel.");
             return;
@@ -175,7 +178,7 @@ document.addEventListener("DOMContentLoaded", function() {
         ];
 
         // Độ rộng các cột
-        ws['!cols'] = [ { wpx: 40 }, { wpx: 180 }, { wpx: 70 }, { wpx: 100 }, { wpx: 120 } ];
+        ws['!cols'] = [{ wpx: 40 }, { wpx: 180 }, { wpx: 70 }, { wpx: 100 }, { wpx: 120 }];
 
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Danh sách lớp");
@@ -183,14 +186,14 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 
     // 4. IN TÀI LIỆU
-    btnPrint.addEventListener('click', function() {
+    btnPrint.addEventListener('click', function () {
         const tenLop = selectLop.options[selectLop.selectedIndex].text.replace("Lớp ", "");
         const namHoc = selectNam.value;
         const truong = window.currentSchoolName || "TRƯỜNG TIỂU HỌC";
         const gvcn = window.currentTeacherName || "";
 
         let printWindow = window.open('', '_blank');
-        
+
         let htmlToPrint = `
         <html>
         <head>

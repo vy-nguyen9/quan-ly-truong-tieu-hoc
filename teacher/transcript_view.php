@@ -74,18 +74,20 @@ mysqli_stmt_bind_param($stmt_tr, "s", $ma_truong);
 mysqli_stmt_execute($stmt_tr);
 $ten_truong = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_tr))['ten_truong'] ?? '';
 
-// 3. Lấy điểm Môn học (Kỳ 2)
+// 3. Lấy điểm Môn học (Kỳ 2) - LỌC THEO KHỐI
 $sql_mon = "SELECT mh.ten_mon, d.muc_dat_cuoi_ky, d.diem_cuoi_ky, d.nhan_xet_cuoi_ky 
-            FROM mon_hoc mh 
+            FROM mon_hoc_khoi mhk 
+            JOIN mon_hoc mh ON mhk.ma_mon = mh.ma_mon
             LEFT JOIN danh_gia_mon_hoc d ON mh.ma_mon = d.ma_mon_hoc AND d.ma_hoc_sinh = ? AND d.ma_nam = ? AND d.hoc_ky = 'HK2'
+            WHERE mhk.khoi = ?
             ORDER BY mh.ten_mon";
 $stmt_mon = mysqli_prepare($conn, $sql_mon);
-mysqli_stmt_bind_param($stmt_mon, "ss", $ma_hs, $namHoc);
+mysqli_stmt_bind_param($stmt_mon, "ssi", $ma_hs, $namHoc, $khoi);
 mysqli_stmt_execute($stmt_mon);
 $list_mon = mysqli_fetch_all(mysqli_stmt_get_result($stmt_mon), MYSQLI_ASSOC);
 
 // 4. Lấy Đánh giá PCNL (Kỳ 2)
-$sql_pcnl = "SELECT p.ten_pcnl, p.ma_pcnl, d.muc_dat, d.nhan_xet 
+$sql_pcnl = "SELECT p.ten_pcnl, p.ma_pcnl, d.muc_dat_cuoi_ky as muc_dat, d.nhan_xet_cuoi_ky as nhan_xet 
              FROM pham_chat_nang_luc p 
              LEFT JOIN danh_gia_pcnl d ON p.ma_pcnl = d.ma_pcnl AND d.ma_hoc_sinh = ? AND d.ma_nam = ? AND d.hoc_ky = 'HK2'
              ORDER BY p.ma_pcnl";
@@ -95,12 +97,127 @@ mysqli_stmt_execute($stmt_pcnl);
 $list_pcnl = mysqli_fetch_all(mysqli_stmt_get_result($stmt_pcnl), MYSQLI_ASSOC);
 
 $ds_pc = []; $ds_nl = [];
+$pcnl_da_nhap = 0; $so_pcnl_t = 0; $so_pcnl_c = 0;
 foreach($list_pcnl as $p) {
-    if(in_array($p['ma_pcnl'], ['PCNL01', 'PCNL02', 'PCNL03', 'PCNL04', 'PCNL05'])) $ds_pc[] = $p;
-    elseif(in_array($p['ma_pcnl'], ['PCNL06', 'PCNL07', 'PCNL08'])) $ds_nl[] = $p;
+    // Chỉ đếm 8 PCNL cốt lõi do Giáo viên nhập
+    if(in_array($p['ma_pcnl'], ['PCNL01', 'PCNL02', 'PCNL03', 'PCNL04', 'PCNL05'])) {
+        $ds_pc[] = $p;
+    } elseif(in_array($p['ma_pcnl'], ['PCNL06', 'PCNL07', 'PCNL08'])) {
+        $ds_nl[] = $p;
+    } else {
+        continue; // Bỏ qua PCNL09-14 để không bị thiếu điểm ảo
+    }
+    
+    if (!empty($p['muc_dat'])) {
+        $pcnl_da_nhap++;
+        if ($p['muc_dat'] === 'T') $so_pcnl_t++;
+        if ($p['muc_dat'] === 'C') $so_pcnl_c++;
+    }
 }
 
-// 5. Lấy trạng thái Học bạ
+// -------------------------------------------------------------------------------------------------
+// THUẬT TOÁN TÍNH ĐIỂM (PREVIEW HIỂN THỊ CHÍNH XÁC)
+// -------------------------------------------------------------------------------------------------
+$tong_so_mon_bb = count($list_mon);
+$mon_da_nhap = 0; $so_mon_t = 0; $so_mon_c = 0;
+$diem_min = 10; $has_diem = false;
+
+foreach ($list_mon as $m) {
+    if (!empty($m['muc_dat_cuoi_ky'])) {
+        $mon_da_nhap++;
+        if ($m['muc_dat_cuoi_ky'] === 'T') $so_mon_t++;
+        if ($m['muc_dat_cuoi_ky'] === 'C') $so_mon_c++;
+    }
+    if ($m['diem_cuoi_ky'] !== null && $m['diem_cuoi_ky'] !== '') {
+        $has_diem = true;
+        if ((float)$m['diem_cuoi_ky'] < $diem_min) {
+            $diem_min = (float)$m['diem_cuoi_ky'];
+        }
+    }
+}
+
+$sql_diem_danh = "
+    SELECT 
+        SUM(buoi_nghi_sang + buoi_nghi_chieu) / 2.0 AS tong_ngay_nghi
+    FROM (
+        SELECT 
+            ngay,
+            CASE 
+                WHEN COUNT(CASE WHEN tiet_hoc BETWEEN 1 AND 4 THEN 1 END) > 0 
+                 AND COUNT(CASE WHEN tiet_hoc BETWEEN 1 AND 4 AND LOWER(trang_thai) NOT LIKE '%vắng%' THEN 1 END) = 0 
+                THEN 1 ELSE 0 
+            END AS buoi_nghi_sang,
+            
+            CASE 
+                WHEN COUNT(CASE WHEN tiet_hoc BETWEEN 5 AND 8 THEN 1 END) > 0 
+                 AND COUNT(CASE WHEN tiet_hoc BETWEEN 5 AND 8 AND LOWER(trang_thai) NOT LIKE '%vắng%' THEN 1 END) = 0 
+                THEN 1 ELSE 0 
+            END AS buoi_nghi_chieu
+        FROM diem_danh
+        WHERE ma_hoc_sinh = ? AND ma_nam = ?
+        GROUP BY ngay
+    ) AS thong_ke_buoi
+";
+$stmt_dd = mysqli_prepare($conn, $sql_diem_danh);
+mysqli_stmt_bind_param($stmt_dd, "ss", $ma_hs, $namHoc);
+mysqli_stmt_execute($stmt_dd);
+$res_dd = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dd));
+$tong_ngay_nghi = $res_dd['tong_ngay_nghi'] !== null ? (float)$res_dd['tong_ngay_nghi'] : 0;
+
+$ket_qua_gd_calc = 'Chưa đủ điều kiện đánh giá';
+$danh_hieu_calc = '';
+$hoan_thanh_ct_calc = '';
+
+// Xét điều kiện: Nếu tổng ngày nghỉ (cả có phép & không phép) > 45 ngày -> Buộc ở lại lớp
+if ($tong_ngay_nghi > 45) {
+    $ket_qua_gd_calc = 'Chưa hoàn thành';
+    $hoan_thanh_ct_calc = 'Chưa hoàn thành chương trình lớp học (Nghỉ quá 45 ngày)';
+} 
+// Nếu không vi phạm ngày nghỉ, xét tiếp học lực như cũ
+else if ($mon_da_nhap >= $tong_so_mon_bb && $pcnl_da_nhap >= 8) { 
+    if ($so_mon_c == 0 && $so_pcnl_c == 0 && (!$has_diem || $diem_min >= 5)) {
+        $hoan_thanh_ct_calc = 'Hoàn thành chương trình lớp học';
+        
+        if ($so_mon_t == $tong_so_mon_bb && $so_pcnl_t == 8 && $has_diem && $diem_min >= 9) {
+            $ket_qua_gd_calc = 'Hoàn thành xuất sắc';
+            $danh_hieu_calc = 'Học sinh Xuất sắc';
+        } elseif ($so_mon_t == $tong_so_mon_bb && $so_pcnl_t == 8 && $has_diem && $diem_min >= 7) {
+            $ket_qua_gd_calc = 'Hoàn thành tốt';
+            $danh_hieu_calc = 'Học sinh Tiêu biểu';
+        } else {
+            $ket_qua_gd_calc = 'Hoàn thành';
+        }
+    } else {
+        $ket_qua_gd_calc = 'Chưa hoàn thành';
+        $hoan_thanh_ct_calc = 'Chưa hoàn thành chương trình lớp học';
+    }
+}
+
+$ket_qua_gd_calc = 'Chưa đủ điều kiện đánh giá';
+$danh_hieu_calc = '';
+$hoan_thanh_ct_calc = '';
+
+// ĐIỀU KIỆN ĐÃ SỬA: Đủ số môn bắt buộc của Khối đó và đủ 8 PCNL
+if ($mon_da_nhap >= $tong_so_mon_bb && $pcnl_da_nhap >= 8) { 
+    if ($so_mon_c == 0 && $so_pcnl_c == 0 && (!$has_diem || $diem_min >= 5)) {
+        $hoan_thanh_ct_calc = 'Hoàn thành chương trình lớp học';
+        
+        if ($so_mon_t == $tong_so_mon_bb && $so_pcnl_t == 8 && $has_diem && $diem_min >= 9) {
+            $ket_qua_gd_calc = 'Hoàn thành xuất sắc';
+            $danh_hieu_calc = 'Học sinh Xuất sắc';
+        } elseif ($so_mon_t == $tong_so_mon_bb && $so_pcnl_t == 8 && $has_diem && $diem_min >= 7) {
+            $ket_qua_gd_calc = 'Hoàn thành tốt';
+            $danh_hieu_calc = 'Học sinh Tiêu biểu';
+        } else {
+            $ket_qua_gd_calc = 'Hoàn thành';
+        }
+    } else {
+        $ket_qua_gd_calc = 'Chưa hoàn thành';
+        $hoan_thanh_ct_calc = 'Chưa hoàn thành chương trình lớp học';
+    }
+}
+
+// 5. Lấy trạng thái Học bạ CSDL
 $sql_hb = "SELECT danh_hieu, duoc_len_lop, da_chot FROM hoc_ba WHERE ma_hoc_sinh = ? AND ma_nam = ?";
 $stmt_hb = mysqli_prepare($conn, $sql_hb);
 mysqli_stmt_bind_param($stmt_hb, "ss", $ma_hs, $namHoc);
@@ -108,12 +225,21 @@ mysqli_stmt_execute($stmt_hb);
 $hb_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_hb));
 
 $da_chot = $hb_info['da_chot'] ?? 0;
-$danh_hieu = $hb_info['danh_hieu'] ?? '';
 
-// Bắt lỗi null an toàn cho PHP 8+
-$duoc_len_lop = $hb_info['duoc_len_lop'] ?? null;
-$hoan_thanh_ct = ($duoc_len_lop == 1) ? 'Hoàn thành chương trình lớp học' : (($duoc_len_lop === 0 || $duoc_len_lop === '0') ? 'Chưa hoàn thành chương trình lớp học' : '');
-$ket_qua_gd = $da_chot ? ($hoan_thanh_ct ? 'Hoàn thành' : 'Chưa hoàn thành') : '';
+if ($da_chot) {
+    $danh_hieu = $hb_info['danh_hieu'] ?? '';
+    $duoc_len_lop = $hb_info['duoc_len_lop'] ?? null;
+    $hoan_thanh_ct = ($duoc_len_lop == 1) ? 'Hoàn thành chương trình lớp học' : (($duoc_len_lop === 0 || $duoc_len_lop === '0') ? 'Chưa hoàn thành chương trình lớp học' : '');
+    
+    if (strpos($danh_hieu, 'Xuất sắc') !== false) $ket_qua_gd = 'Hoàn thành xuất sắc';
+    elseif (strpos($danh_hieu, 'Tiêu biểu') !== false) $ket_qua_gd = 'Hoàn thành tốt';
+    elseif ($duoc_len_lop == 1) $ket_qua_gd = 'Hoàn thành';
+    else $ket_qua_gd = 'Chưa hoàn thành';
+} else {
+    $danh_hieu = $danh_hieu_calc;
+    $hoan_thanh_ct = $hoan_thanh_ct_calc;
+    $ket_qua_gd = ($ket_qua_gd_calc === 'Chưa đủ điều kiện đánh giá') ? $ket_qua_gd_calc : $ket_qua_gd_calc;
+}
 
 function getTenMucDat($val) {
     if ($val === 'T') return 'Tốt';
@@ -205,14 +331,11 @@ function getTenMucDat($val) {
                     </tr>
                 </thead>
                 <tbody>
-                    <?php $first = true; foreach ($ds_pc as $pc): ?>
+                    <?php foreach ($ds_pc as $pc): ?>
                         <tr>
                             <td class="fw-bold"><?= htmlspecialchars($pc['ten_pcnl']) ?></td>
                             <td class="text-center"><?= getTenMucDat($pc['muc_dat']) ?></td>
-                            <?php if ($first): ?>
-                                <td rowspan="<?= count($ds_pc) ?>" class="text-left align-top"><?= htmlspecialchars($pc['nhan_xet'] ?? '') ?></td>
-                                <?php $first = false; ?>
-                            <?php endif; ?>
+                            <td class="text-left"><?= htmlspecialchars($pc['nhan_xet'] ?? '') ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -231,14 +354,11 @@ function getTenMucDat($val) {
                     </tr>
                 </thead>
                 <tbody>
-                    <?php $first = true; foreach ($ds_nl as $nl): ?>
+                    <?php foreach ($ds_nl as $nl): ?>
                         <tr>
                             <td class="fw-bold"><?= htmlspecialchars($nl['ten_pcnl']) ?></td>
                             <td class="text-center"><?= getTenMucDat($nl['muc_dat']) ?></td>
-                            <?php if ($first): ?>
-                                <td rowspan="<?= count($ds_nl) ?>" class="text-left align-top"><?= htmlspecialchars($nl['nhan_xet'] ?? '') ?></td>
-                                <?php $first = false; ?>
-                            <?php endif; ?>
+                            <td class="text-left"><?= htmlspecialchars($nl['nhan_xet'] ?? '') ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -247,9 +367,10 @@ function getTenMucDat($val) {
 
         <!-- TỔNG HỢP & CHỮ KÝ -->
         <div class="summary-section">
-            <p><strong>4. Đánh giá kết quả giáo dục:</strong> <?= htmlspecialchars($ket_qua_gd) ?></p>
-            <p><strong>5. Khen thưởng:</strong> <?= htmlspecialchars($danh_hieu) ?></p>
-            <p><strong>6. Hoàn thành chương trình lớp học:</strong> <?= htmlspecialchars($hoan_thanh_ct) ?></p>
+            <p><strong>4. Tổng số ngày nghỉ trong năm học:</strong> <?= htmlspecialchars($tong_ngay_nghi) ?> buổi <span class="fw-normal fst-italic"></span></p>
+            <p><strong>5. Đánh giá kết quả giáo dục:</strong> <?= htmlspecialchars($ket_qua_gd) ?></p>
+            <p><strong>6. Khen thưởng:</strong> <?= htmlspecialchars($danh_hieu) ?></p>
+            <p><strong>7. Hoàn thành chương trình lớp học:</strong> <?= htmlspecialchars($hoan_thanh_ct) ?></p>
         </div>
 
         <div class="signature-section">

@@ -58,42 +58,21 @@ $history_list = mysqli_fetch_all(mysqli_stmt_get_result($stmt_history), MYSQLI_A
     <!-- Thống kê -->
     <div class="row g-4 mb-4">
         <div class="col-md-4">
-            <div class="card border-0 shadow-sm p-3 h-100 stat-card" style="border-left: 4px solid var(--navy-bright) !important;">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary" style="width: 50px; height: 50px; font-size: 1.2rem;">
-                        <i class="fa-solid fa-calendar-check"></i>
-                    </div>
-                    <div>
-                        <p class="text-muted small fw-bold text-uppercase mb-1">Số ngày phép năm</p>
-                        <h3 class="fw-bold text-navy-dark mb-0"><?= $tong_ngay_phep ?> <span class="fs-6 text-muted fw-medium">ngày</span></h3>
-                    </div>
-                </div>
+            <div class="card border-0 shadow-sm p-4 h-100 stat-card" style="border-left: 4px solid var(--navy-bright) !important;">
+                <p class="text-muted fw-bold text-uppercase mb-1" style="font-size: 0.8rem;">Số ngày phép năm</p>
+                <h3 class="fw-bold text-navy-dark mb-0"><?= $tong_ngay_phep ?> <span class="fs-6 text-muted fw-medium">ngày</span></h3>
             </div>
         </div>
         <div class="col-md-4">
-            <div class="card border-0 shadow-sm p-3 h-100 stat-card" style="border-left: 4px solid #f59e0b !important;">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center bg-warning bg-opacity-10 text-warning" style="width: 50px; height: 50px; font-size: 1.2rem;">
-                        <i class="fa-solid fa-calendar-minus"></i>
-                    </div>
-                    <div>
-                        <p class="text-muted small fw-bold text-uppercase mb-1">Đã nghỉ</p>
-                        <h3 class="fw-bold text-navy-dark mb-0"><?= $da_nghi ?> <span class="fs-6 text-muted fw-medium">ngày</span></h3>
-                    </div>
-                </div>
+            <div class="card border-0 shadow-sm p-4 h-100 stat-card" style="border-left: 4px solid var(--navy-medium) !important;">
+                <p class="text-muted fw-bold text-uppercase mb-1" style="font-size: 0.8rem;">Đã nghỉ</p>
+                <h3 class="fw-bold text-navy-dark mb-0"><?= $da_nghi ?> <span class="fs-6 text-muted fw-medium">ngày</span></h3>
             </div>
         </div>
         <div class="col-md-4">
-            <div class="card border-0 shadow-sm p-3 h-100 stat-card" style="border-left: 4px solid #10b981 !important;">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center bg-success bg-opacity-10 text-success" style="width: 50px; height: 50px; font-size: 1.2rem;">
-                        <i class="fa-solid fa-leaf"></i>
-                    </div>
-                    <div>
-                        <p class="text-muted small fw-bold text-uppercase mb-1">Còn lại</p>
-                        <h3 class="fw-bold text-success mb-0"><?= $con_lai ?> <span class="fs-6 text-muted fw-medium">ngày</span></h3>
-                    </div>
-                </div>
+            <div class="card border-0 shadow-sm p-4 h-100 stat-card" style="border-left: 4px solid var(--navy-dark) !important;">
+                <p class="text-muted fw-bold text-uppercase mb-1" style="font-size: 0.8rem;">Còn lại</p>
+                <h3 class="fw-bold text-navy-dark mb-0"><?= $con_lai ?> <span class="fs-6 text-muted fw-medium">ngày</span></h3>
             </div>
         </div>
     </div>
@@ -170,6 +149,7 @@ $history_list = mysqli_fetch_all(mysqli_stmt_get_result($stmt_history), MYSQLI_A
         </div>
 
         <!-- Cột phải: Lịch sử -->
+        <!-- Cột phải: Lịch sử -->
         <div class="col-lg-5 col-xl-4">
             <div class="card border-0 shadow-sm rounded-4 overflow-hidden main-card h-100 d-flex flex-column">
                 <div class="card-header bg-light border-bottom p-4 d-flex justify-content-between align-items-center">
@@ -180,13 +160,12 @@ $history_list = mysqli_fetch_all(mysqli_stmt_get_result($stmt_history), MYSQLI_A
                     
                     <?php if(empty($history_list)): ?>
                         <div class="text-center text-muted p-4">
-                            <i class="fa-solid fa-folder-open fs-1 mb-2 opacity-50"></i>
                             <p class="mb-0">Chưa có lịch sử xin nghỉ phép.</p>
                         </div>
                     <?php endif; ?>
 
                     <?php foreach($history_list as $don): 
-                        // Bóc tách loại nghỉ và lý do từ CSDL (Quy ước format: [Loại] Lý do)
+                        // Bóc tách loại nghỉ và lý do từ CSDL
                         $fullLyDo = $don['ly_do'];
                         $loaiNghi = "Nghỉ phép";
                         $lyDoChiTiet = $fullLyDo;
@@ -198,20 +177,23 @@ $history_list = mysqli_fetch_all(mysqli_stmt_get_result($stmt_history), MYSQLI_A
                         $soNgay = (strtotime($don['den_ngay']) - strtotime($don['tu_ngay'])) / (60 * 60 * 24) + 1;
                         $trangThai = strtolower($don['trang_thai']);
                         
-                        $bgClass = 'bg-warning bg-opacity-10 border-warning';
-                        $badgeClass = 'bg-warning text-dark';
-                        $lineClass = 'bg-warning';
+                        // Cấu hình Tone Navy Nhạt cho trạng thái Chờ duyệt
+                        $bgClass = 'bg-primary bg-opacity-10 border-primary border-opacity-25'; // Nền xanh nhạt
+                        $badgeClass = 'bg-primary bg-opacity-10 text-primary border border-primary border-opacity-50'; // Chữ xanh, viền xanh
+                        $lineClass = 'bg-primary opacity-50';
                         $txtStatus = 'Chờ duyệt';
 
                         if(str_contains($trangThai, 'da duyet') || str_contains($trangThai, 'đã duyệt')) {
-                            $bgClass = 'bg-success bg-opacity-10 border-success';
-                            $badgeClass = 'bg-success';
-                            $lineClass = 'bg-success';
+                            // Đã duyệt: Tone Navy đậm nổi bật
+                            $bgClass = 'bg-primary bg-opacity-10 border-primary border-opacity-25';
+                            $badgeClass = 'bg-navy-bright text-white';
+                            $lineClass = 'bg-navy-bright';
                             $txtStatus = 'Đã duyệt';
                         } elseif(str_contains($trangThai, 'tu choi') || str_contains($trangThai, 'từ chối')) {
-                            $bgClass = 'bg-danger bg-opacity-10 border-danger opacity-75';
-                            $badgeClass = 'bg-danger';
-                            $lineClass = 'bg-danger';
+                            // Từ chối: Tone Xám trung tính
+                            $bgClass = 'bg-light border-secondary opacity-75';
+                            $badgeClass = 'bg-secondary text-white';
+                            $lineClass = 'bg-secondary';
                             $txtStatus = 'Từ chối';
                         }
                     ?>
@@ -224,7 +206,6 @@ $history_list = mysqli_fetch_all(mysqli_stmt_get_result($stmt_history), MYSQLI_A
                         </div>
                         <h6 class="fw-bold text-body mb-1 ps-2"><?= htmlspecialchars($loaiNghi) ?></h6>
                         <p class="text-muted small mb-2 ps-2">
-                            <i class="fa-regular fa-clock me-1"></i> 
                             <?= date('d/m', strtotime($don['tu_ngay'])) ?> - <?= date('d/m/Y', strtotime($don['den_ngay'])) ?> (<?= $soNgay ?> ngày)
                         </p>
                         <p class="text-secondary small fst-italic mb-0 ps-2 text-truncate">"<?= htmlspecialchars($lyDoChiTiet) ?>"</p>

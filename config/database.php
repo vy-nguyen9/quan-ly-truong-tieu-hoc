@@ -12,7 +12,7 @@ $conn = new mysqli(
     "localhost",
     "root",
     "",
-    "ct252e_htqtth",
+    "ct252e_htqltth",
     3306
 );
 

@@ -142,3 +142,24 @@
     background-color: #144272 !important;
     border-left: 3px solid #38bdf8 !important;
 }
+
+/* Tùy chỉnh Nút Outline để tương thích cả 2 chế độ */
+.custom-btn-outline {
+    background-color: #ffffff; /* Sáng mặc định */
+    color: #475569;
+    border-color: #cbd5e1;
+}
+.custom-btn-outline:hover {
+    background-color: #f1f5f9;
+    color: #1e293b;
+}
+
+[data-bs-theme="dark"] .custom-btn-outline {
+    background-color: transparent !important;
+    color: #e2e8f0 !important;
+    border-color: #334155 !important;
+}
+[data-bs-theme="dark"] .custom-btn-outline:hover {
+    background-color: #1e293b !important;
+    color: #ffffff !important;
+}

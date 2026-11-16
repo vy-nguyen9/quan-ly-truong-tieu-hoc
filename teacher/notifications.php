@@ -1,5 +1,9 @@
 <?php
 session_start();
+
+// 1. THIẾT LẬP MÚI GIỜ VIỆT NAM (Quan trọng để fix lỗi "5 giờ trước")
+date_default_timezone_set('Asia/Ho_Chi_Minh');
+
 if (!isset($_SESSION['role']) || !in_array(strtoupper($_SESSION['role']), ['GV', 'BGH'])) {
     header("Location: ../auth/login.php");
     exit();
@@ -7,9 +11,12 @@ if (!isset($_SESSION['role']) || !in_array(strtoupper($_SESSION['role']), ['GV',
 
 require_once '../config/database.php';
 
+// Kiểm tra và thiết lập timezone cho MySQL để đảm bảo đồng bộ hoàn toàn
+mysqli_query($conn, "SET time_zone = '+07:00'");
+
 $ma_gv = $_SESSION['user_id'];
 
-// 1. Lấy mã trường của giáo viên hiện tại
+// Lấy mã trường của giáo viên hiện tại
 $sql_truong = "SELECT ma_truong FROM can_bo WHERE ma_nguoi_dung = ?";
 $stmt_truong = mysqli_prepare($conn, $sql_truong);
 mysqli_stmt_bind_param($stmt_truong, "s", $ma_gv);
@@ -17,7 +24,7 @@ mysqli_stmt_execute($stmt_truong);
 $truong_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_truong));
 $ma_truong = $truong_info['ma_truong'];
 
-// 2. Lấy danh sách thông báo (Gửi đích danh HOẶC Gửi chung cho toàn trường/giáo viên)
+// Lấy danh sách thông báo
 $sql_noti = "
     SELECT tb.ma_thong_bao, tb.tieu_de, tb.noi_dung, tb.ngay_gui,
            nd.ho, nd.ten, vt.ten_vai_tro,
@@ -35,15 +42,19 @@ mysqli_stmt_bind_param($stmt_noti, "sss", $ma_gv, $ma_gv, $ma_truong);
 mysqli_stmt_execute($stmt_noti);
 $notifications = mysqli_fetch_all(mysqli_stmt_get_result($stmt_noti), MYSQLI_ASSOC);
 
-// Hàm tính thời gian trôi qua cho thân thiện
+// Hàm tính thời gian trôi qua chuẩn xác
 function time_elapsed_string($datetime) {
-    $now = new DateTime;
+    $now = new DateTime();
     $ago = new DateTime($datetime);
     $diff = $now->diff($ago);
+    
+    // Nếu tương lai do lệch giây, hoặc vừa đăng trong vòng chưa tới 1 phút
+    if ($diff->invert == 0 || ($diff->d == 0 && $diff->h == 0 && $diff->i == 0)) {
+        return "Vừa xong";
+    }
 
     if ($diff->d == 0) {
         if ($diff->h == 0) {
-            if ($diff->i == 0) return "Vừa xong";
             return $diff->i . " phút trước";
         }
         return $diff->h . " giờ trước";

@@ -1,8 +1,14 @@
-/* Tùy biến thead màu Navy theo thiết kế */
+
+/* ==========================================
+   CLASS LIST - CUSTOM STYLE
+========================================== */
+
+/* Tùy biến thead màu Navy */
 .table-navy-custom {
     background-color: var(--navy-medium);
     color: white;
 }
+
 .table-navy-custom th {
     background-color: var(--navy-medium) !important;
     color: white !important;
@@ -15,45 +21,119 @@
     background-color: rgba(44, 116, 179, 0.05);
 }
 
-/* Định dạng Button Custom */
+/* Button Custom */
 .btn-navy-bright {
     background-color: var(--navy-bright);
     border-color: var(--navy-bright);
 }
+
 .btn-navy-bright:hover:not(:disabled) {
     background-color: var(--navy-medium);
     border-color: var(--navy-medium);
 }
 
-/* ---------------------------------------------------
-   DARK MODE CHO TRANG DANH SÁCH LỚP
---------------------------------------------------- */
-[data-bs-theme="dark"] .filter-card,
-[data-bs-theme="dark"] .list-card {
-    background-color: var(--bs-tertiary-bg) !important; /* #0A2647 */
-    border: 1px solid var(--bs-border-color) !important; /* #144272 */
+
+/* ==========================================
+   DARK MODE
+========================================== */
+
+/* Card */
+html[data-bs-theme="dark"] .filter-card,
+html[data-bs-theme="dark"] .list-card,
+body.dark-mode .filter-card,
+body.dark-mode .list-card {
+    background-color: var(--bs-tertiary-bg, #1e293b) !important;
+    border: 1px solid var(--bs-border-color, #475569) !important;
 }
 
-[data-bs-theme="dark"] .header-title,
-[data-bs-theme="dark"] #tableTitle {
-    color: #ffffff !important;
+/* Tiêu đề trang */
+html[data-bs-theme="dark"] .header-title,
+html[data-bs-theme="dark"] #tableTitle,
+body.dark-mode .header-title,
+body.dark-mode #tableTitle {
+    color: #f8fafc !important;
 }
 
-[data-bs-theme="dark"] .table {
-    color: #e2e8f0;
-    border-color: var(--bs-border-color);
+/* Label bộ lọc */
+html[data-bs-theme="dark"] #filterForm .form-label,
+body.dark-mode #filterForm .form-label {
+    color: #e2e8f0 !important;
 }
 
-[data-bs-theme="dark"] .table-hover tbody tr:hover {
-    background-color: rgba(255, 255, 255, 0.05);
+/* Tiêu đề text-navy-dark */
+html[data-bs-theme="dark"] .text-navy-dark,
+body.dark-mode .text-navy-dark {
+    color: #f8fafc !important;
 }
 
-[data-bs-theme="dark"] .table-navy-custom th {
-    background-color: #144272 !important;
-    border-bottom-color: #2C74B3 !important;
+/* Select */
+html[data-bs-theme="dark"] #filterForm .form-select,
+body.dark-mode #filterForm .form-select {
+    background-color: #1e293b !important;
+    color: #f1f5f9 !important;
+    border-color: #475569 !important;
 }
 
-[data-bs-theme="dark"] td {
-    border-bottom-color: #144272;
+html[data-bs-theme="dark"] #filterForm .form-select option,
+body.dark-mode #filterForm .form-select option {
+    background-color: #1e293b;
+    color: #f1f5f9;
+}
+
+/* ==========================================
+   DARK MODE - STUDENT TABLE
+========================================== */
+
+/* Toàn bộ bảng */
+html[data-bs-theme="dark"] #studentTable,
+body.dark-mode #studentTable {
+    color: #e2e8f0 !important;
+    border-color: #475569 !important;
+}
+
+/* Toàn bộ nội dung học sinh lấy từ CSDL */
+html[data-bs-theme="dark"] #studentTable tbody td,
+html[data-bs-theme="dark"] #studentTable tbody td *,
+html[data-bs-theme="dark"] #studentListBody td,
+html[data-bs-theme="dark"] #studentListBody td *,
+body.dark-mode #studentTable tbody td,
+body.dark-mode #studentTable tbody td *,
+body.dark-mode #studentListBody td,
+body.dark-mode #studentListBody td * {
+    color: #e2e8f0 !important;
+}
+
+/* STT */
+html[data-bs-theme="dark"] #studentTable tbody td.text-secondary,
+body.dark-mode #studentTable tbody td.text-secondary {
+    color: #aebed0 !important;
+}
+
+/* Nội dung phụ, thông báo */
+html[data-bs-theme="dark"] #studentTable .text-muted,
+html[data-bs-theme="dark"] #studentListBody .text-muted,
+body.dark-mode #studentTable .text-muted,
+body.dark-mode #studentListBody .text-muted {
+    color: #94a3b8 !important;
+}
+
+/* Nền và đường viền các dòng */
+html[data-bs-theme="dark"] #studentTable tbody td,
+body.dark-mode #studentTable tbody td {
     background-color: transparent !important;
+    border-bottom-color: #334b66 !important;
+}
+
+/* Hover bảng */
+html[data-bs-theme="dark"] .table-hover tbody tr:hover,
+body.dark-mode .table-hover tbody tr:hover {
+    background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Header bảng */
+html[data-bs-theme="dark"] .table-navy-custom th,
+body.dark-mode .table-navy-custom th {
+    background-color: #144272 !important;
+    color: #ffffff !important;
+    border-bottom-color: #2c74b3 !important;
 }

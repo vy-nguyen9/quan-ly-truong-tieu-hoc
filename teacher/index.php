@@ -13,20 +13,25 @@ $ma_gv = $_SESSION['user_id'];
 $sql_nam = "SELECT ma_nam FROM nam_hoc WHERE CURDATE() BETWEEN ngay_bat_dau AND ngay_ket_thuc LIMIT 1";
 $result_nam = mysqli_query($conn, $sql_nam);
 $nam_hoc_hien_tai = mysqli_fetch_assoc($result_nam)['ma_nam'] ?? '2026-2027';
+date_default_timezone_set('Asia/Ho_Chi_Minh');
 
 // 1. Lấy Lịch dạy (Thời khóa biểu) của HÔM NAY
-$currentDayOfWeek = date('N') + 1; // date('N') trả về 1 (Thứ 2) -> 7 (CN). CSDL lưu từ 2 -> 8
+$currentDayOfWeek = date('N') + 1; // 2->8
+// Xác định học kỳ hiện tại dựa vào tháng
+$currentMonth = (int)date('m');
+$hocKyHienTai = ($currentMonth >= 8 || $currentMonth <= 1) ? 'HK1' : 'HK2';
+
 $sql_tkb = "
     SELECT ct.tiet, mh.ten_mon, lh.khoi, lh.stt, lh.ma_nhom_lop
     FROM chi_tiet_tkb ct
     JOIN thoi_khoa_bieu tkb ON ct.ma_tkb = tkb.ma_tkb
     JOIN mon_hoc mh ON tkb.ma_mon_hoc = mh.ma_mon
     JOIN lop_hoc lh ON tkb.ma_nam = lh.ma_nam AND tkb.khoi = lh.khoi AND tkb.ma_nhom_lop = lh.ma_nhom_lop AND tkb.stt = lh.stt AND tkb.ma_truong = lh.ma_truong
-    WHERE tkb.ma_can_bo = ? AND ct.thu = ? AND tkb.ma_nam = ?
+    WHERE tkb.ma_can_bo = ? AND ct.thu = ? AND tkb.ma_nam = ? AND tkb.hoc_ky = ?
     ORDER BY ct.tiet ASC
 ";
 $stmt_tkb = mysqli_prepare($conn, $sql_tkb);
-mysqli_stmt_bind_param($stmt_tkb, "sis", $ma_gv, $currentDayOfWeek, $nam_hoc_hien_tai);
+mysqli_stmt_bind_param($stmt_tkb, "siss", $ma_gv, $currentDayOfWeek, $nam_hoc_hien_tai, $hocKyHienTai);
 mysqli_stmt_execute($stmt_tkb);
 $lich_day_hom_nay = mysqli_fetch_all(mysqli_stmt_get_result($stmt_tkb), MYSQLI_ASSOC);
 
@@ -115,23 +120,23 @@ if (!function_exists('time_elapsed_string')) {
             <div class="card border-0 shadow-sm rounded-4 main-card">
                 <div class="card-header bg-light border-bottom p-3 d-flex justify-content-between align-items-center">
                     <h6 class="fw-bold text-navy-dark mb-0">Lịch giảng dạy hôm nay (Thứ <?= $currentDayOfWeek ?>)</h6>
-                    <a href="schedule.php" class="btn btn-sm btn-outline-secondary bg-white shadow-sm fw-bold">Xem cả tuần</a>
+                    <!-- Thay đổi class nút bấm để tự đổi màu theo Dark Mode -->
+                    <a href="schedule.php" class="btn btn-sm btn-outline-secondary custom-btn-outline shadow-sm fw-bold">Xem cả tuần</a>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0 text-center dashboard-table">
+                        <table class="table align-middle text-center custom-sys-table">
                             <thead class="table-navy-custom">
                                 <tr>
                                     <th width="15%">Tiết học</th>
                                     <th width="40%" class="text-start">Môn giảng dạy</th>
                                     <th width="25%">Lớp học</th>
-                                    
                                 </tr>
                             </thead>
-                            <tbody class="bg-white">
+                            <tbody>
                                 <?php if(empty($lich_day_hom_nay)): ?>
                                     <tr>
-                                        <td colspan="4" class="text-center py-5 text-muted">
+                                        <td colspan="3" class="text-center py-5 text-muted">
                                             <i class="fa-solid fa-mug-hot fs-3 mb-2 opacity-50 d-block"></i>
                                             Hôm nay bạn không có lịch lên lớp.
                                         </td>
@@ -139,16 +144,14 @@ if (!function_exists('time_elapsed_string')) {
                                 <?php else: ?>
                                     <?php foreach($lich_day_hom_nay as $tiet): ?>
                                         <tr>
-                                            <td class="fw-bold text-navy-bright">Tiết <?= $tiet['tiet'] ?></td>
+                                            <!-- Bỏ text-navy-bright, dùng chung class với môn học -->
+                                            <td class="fw-semibold text-navy-dark">Tiết <?= $tiet['tiet'] ?></td>
                                             <td class="text-start fw-semibold text-navy-dark">
-                                                
                                                 <?= htmlspecialchars($tiet['ten_mon']) ?>
                                             </td>
-                                            <!-- Sửa Lớp học hiển thị dạng văn bản bình thường -->
                                             <td class="fw-semibold text-navy-dark">
                                                 Lớp <?= $tiet['khoi'].'/'.$tiet['stt'] ?>
                                             </td>
-                                            
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
@@ -189,7 +192,7 @@ if (!function_exists('time_elapsed_string')) {
             <!-- Bảng Thông báo -->
             <div class="card border-0 shadow-sm rounded-4 main-card">
                 <div class="card-header bg-light border-bottom p-3 d-flex justify-content-between align-items-center">
-                    <h6 class="fw-bold text-navy-dark mb-0"><i class="fa-regular fa-bell me-2"></i>Thông báo mới</h6>
+                    <h6 class="fw-bold text-navy-dark mb-0">Thông báo mới</h6>
                     <a href="notifications.php" class="text-decoration-none small text-navy-bright fw-bold">Xem tất cả</a>
                 </div>
                 <div class="card-body p-0">
@@ -202,7 +205,7 @@ if (!function_exists('time_elapsed_string')) {
                             ?>
                                 <a href="notifications.php" class="list-group-item list-group-item-action border-0 p-3 <?= $unread ?>">
                                     <div class="d-flex gap-3 align-items-start">
-                                        <div class="bg-navy-bright bg-opacity-10 text-navy-bright rounded-circle p-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width:38px; height:38px;">
+                                        <div class="bg-opacity-10 text-navy-bright rounded-circle p-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width:38px; height:38px;">
                                             <i class="fa-solid fa-bullhorn"></i>
                                         </div>
                                         <div class="overflow-hidden">

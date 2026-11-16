@@ -46,11 +46,28 @@ if ($lop_cn) {
 ?>
 
 <?php include '../includes/header.php'; ?>
-<link rel="stylesheet" href="<?= $base_url ?>assets/css/grade.css">
+
+<!-- Gắn file CSS chuẩn hệ thống -->
+<link rel="stylesheet" href="<?= $base_url ?>assets/css/table_sys.css?v=<?= time() ?>">
+
+<!-- Style bổ sung để ép chữ trắng cho bảng trong Dark Mode -->
+<style>
+    /* Ép tất cả các văn bản trong bảng chuyển thành màu trắng ở chế độ Dark Mode */
+    [data-bs-theme="dark"] .custom-sys-table tbody td,
+    [data-bs-theme="dark"] .custom-sys-table tbody td *,
+    [data-bs-theme="dark"] .form-label {
+        color: #ffffff !important;
+    }
+    
+    /* Ép tiêu đề form/bảng trắng ở Dark Mode */
+    [data-bs-theme="dark"] h4.text-navy-dark {
+        color: #ffffff !important;
+    }
+</style>
 
 <div class="container-fluid py-4 bg-slate-50">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h4 class="fw-bold mb-0 text-navy-dark"><i class="fa-solid fa-users me-2"></i>Hồ sơ học sinh</h4>
+        <h4 class="fw-bold mb-0 text-navy-dark">Hồ sơ học sinh</h4>
     </div>
 
     <?php if (!$lop_cn): ?>
@@ -63,15 +80,15 @@ if ($lop_cn) {
             <div class="card-body p-3">
                 <form method="GET" class="row g-3 align-items-end">
                     <div class="col-md-3">
-                        <label class="form-label small fw-semibold text-muted">Lớp chủ nhiệm</label>
-                        <input type="text" class="form-control bg-light fw-bold text-navy-dark" value="Lớp <?= $lop_cn['khoi'].'/'.$lop_cn['stt'] ?>" readonly>
+                        <label class="form-label small fw-semibold text-navy-dark">Lớp chủ nhiệm</label>
+                        <input type="text" class="form-control custom-input fw-bold text-navy-dark" value="Lớp <?= $lop_cn['khoi'].'/'.$lop_cn['stt'] ?>" readonly>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold text-muted">Tìm kiếm học sinh</label>
+                        <label class="form-label small fw-semibold text-navy-dark">Tìm kiếm học sinh</label>
                         <input type="text" name="search" class="form-control custom-input" placeholder="Nhập mã hoặc tên học sinh..." value="<?= htmlspecialchars($_GET['search'] ?? '') ?>">
                     </div>
                     <div class="col-md-3">
-                        <button type="submit" class="btn btn-navy-bright w-100 fw-bold">
+                        <button type="submit" class="btn btn-navy-bright text-white w-100 fw-bold">
                             <i class="fa-solid fa-magnifying-glass me-1"></i> Tìm kiếm
                         </button>
                     </div>
@@ -83,7 +100,7 @@ if ($lop_cn) {
         <div class="card border-0 shadow-sm rounded-4 main-card overflow-hidden">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0 text-center custom-grade-table">
+                    <table class="table table-hover align-middle mb-0 text-center custom-sys-table">
                         <thead class="table-navy-custom align-middle">
                             <tr>
                                 <th width="5%">STT</th>
@@ -95,20 +112,21 @@ if ($lop_cn) {
                                 <th width="15%">Hành động</th>
                             </tr>
                         </thead>
-                        <tbody class="bg-white">
+                        <tbody>
                             <?php if (empty($students)): ?>
                                 <tr><td colspan="7" class="text-center py-4 text-muted">Không tìm thấy học sinh nào.</td></tr>
                             <?php else: ?>
                                 <?php foreach ($students as $idx => $hs): ?>
                                     <tr>
                                         <td class="fw-bold text-muted"><?= $idx + 1 ?></td>
-                                        <td><span class="badge bg-light text-dark border border-secondary-subtle"><?= $hs['ma_hs'] ?></span></td>
-                                        <td class="fw-semibold text-start"><?= htmlspecialchars($hs['ho'] . ' ' . $hs['ten']) ?></td>
-                                        <td class="small"><?= $hs['ngay_sinh'] ? date('d/m/Y', strtotime($hs['ngay_sinh'])) : '---' ?></td>
-                                        <td><?= htmlspecialchars($hs['gioi_tinh'] ?? '---') ?></td>
+                                        <td class="fw-bold" style="color: inherit;"><?= htmlspecialchars($hs['ma_hs']) ?></td>
+                                        <td class="fw-semibold text-start" style="color: inherit;"><?= htmlspecialchars($hs['ho'] . ' ' . $hs['ten']) ?></td>
+                                        <td class="small" style="color: inherit;"><?= $hs['ngay_sinh'] ? date('d/m/Y', strtotime($hs['ngay_sinh'])) : '---' ?></td>
+                                        <td style="color: inherit;"><?= htmlspecialchars($hs['gioi_tinh'] ?? '---') ?></td>
                                         <td class="small text-muted"><?= $hs['ngay_vao_lop'] ? date('d/m/Y', strtotime($hs['ngay_vao_lop'])) : '---' ?></td>
                                         <td>
-                                            <a href="student_edit.php?id=<?= $hs['ma_hs'] ?>" class="btn btn-sm btn-navy-bright fw-bold px-3">
+                                            <!-- NÚT SỬA HỒ SƠ ĐỔI THÀNH DẠNG OUTLINE CHO TINH GỌN, CHUẨN SYS -->
+                                            <a href="student_edit.php?id=<?= $hs['ma_hs'] ?>" class="btn btn-sm custom-btn-outline fw-bold px-3">
                                                 <i class="fa-solid fa-pen-to-square me-1"></i> Sửa hồ sơ
                                             </a>
                                         </td>

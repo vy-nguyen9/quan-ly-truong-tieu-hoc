@@ -1,66 +1,90 @@
-/* Giao diện nút trạng thái Học bạ */
-.status-badge { 
-    padding: 8px 16px; 
-    border-radius: 6px; 
-    font-size: 0.85rem; 
-    font-weight: 700; 
-}
-.status-chua-chot { 
-    background-color: #fef3c7; 
-    color: #d97706; 
-    border: 1px solid #fcd34d;
-}
-.status-da-chot { 
-    background-color: #d1fae5; 
-    color: var(--navy-bright); 
-    border: 1px solid var(--navy-bright);
+/* Tiêu đề và nhãn bộ lọc */
+[data-bs-theme="dark"] .container-fluid h4.text-navy-dark,
+[data-bs-theme="dark"] .container-fluid h6.text-navy-dark,
+[data-bs-theme="dark"] .card .form-label,
+[data-bs-theme="dark"] .text-navy-dark {
+    color: #e2e8f0 !important;
 }
 
-.table-navy-custom th {
-    background-color: var(--navy-medium) !important;
-    color: white !important;
-    border-color: var(--navy-deep) !important;
-    font-size: 0.85rem;
-    padding: 12px;
+/* Ô nhập liệu */
+[data-bs-theme="dark"] .custom-input,
+[data-bs-theme="dark"] .custom-input.fw-bold {
+    color: #f1f5f9 !important;
 }
 
-.student-name {
-    color: var(--text-color) !important;
+/* Placeholder */
+[data-bs-theme="dark"] .custom-input::placeholder {
+    color: #94a3b8 !important;
 }
 
-/* Ép buộc nút navy-bright phải có chữ màu trắng */
-.btn-navy-bright {
-    background-color: var(--navy-bright) !important;
-    border-color: var(--navy-bright) !important;
-    color: white !important;
-}
-.btn-navy-bright:hover {
-    background-color: var(--navy-medium) !important;
-    border-color: var(--navy-medium) !important;
-    color: white !important;
+/* Danh sách học sinh */
+[data-bs-theme="dark"] .student-name,
+[data-bs-theme="dark"] .custom-sys-table td {
+    color: #e2e8f0 !important;
 }
 
-/* Các badge đồng bộ màu navy */
-.bg-navy-bright { background-color: var(--navy-bright) !important; color: white !important; }
-.text-navy-bright { color: var(--navy-bright) !important; }
-.border-navy-bright { border-color: var(--navy-bright) !important; }
+/* Nội dung bảng */
+[data-bs-theme="dark"] .custom-sys-table tbody tr,
+[data-bs-theme="dark"] .custom-sys-table tbody td {
+    color: #e2e8f0 !important;
+}
 
-/* ==================== DARK MODE ==================== */
-[data-bs-theme="dark"] .status-chua-chot {
-    background-color: rgba(245, 158, 11, 0.15);
-    color: #fcd34d;
-    border-color: rgba(245, 158, 11, 0.3);
+/* Các nội dung sử dụng màu navy-bright */
+[data-bs-theme="dark"] span[style*="var(--navy-bright)"] {
+    color: #38bdf8 !important;
 }
-[data-bs-theme="dark"] .status-da-chot {
-    background-color: rgba(44, 116, 179, 0.15);
-    color: var(--navy-bright);
-    border-color: rgba(44, 116, 179, 0.3);
+
+/* Tiêu đề lớp được cập nhật bằng JavaScript */
+[data-bs-theme="dark"] #dynamicTitle {
+    color: #f8fafc !important;
 }
-[data-bs-theme="dark"] .table-navy-custom th { 
-    background-color: #144272 !important; 
-    border-color: #0a2647 !important; 
+
+/* Select option */
+[data-bs-theme="dark"] .custom-input option {
+    background-color: #1e293b;
+    color: #f1f5f9;
 }
-[data-bs-theme="dark"] #hocBaListBody { 
-    background-color: transparent !important; 
-    color: #f8fafc; 
+
+/* Nội dung thông báo trong bảng */
+[data-bs-theme="dark"] .custom-sys-table .text-muted {
+    color: #94a3b8 !important;
+}
+
+
+/* FIX: Các tiêu đề bị chữ xanh đậm trong Dark Mode */
+
+html[data-bs-theme="dark"] .container-fluid h4.text-navy-dark,
+html[data-bs-theme="dark"] .container-fluid h6.text-navy-dark,
+html[data-bs-theme="dark"] .form-label.text-navy-dark,
+
+body[data-bs-theme="dark"] .container-fluid h4.text-navy-dark,
+body[data-bs-theme="dark"] .container-fluid h6.text-navy-dark,
+body[data-bs-theme="dark"] .form-label.text-navy-dark,
+
+html.dark-mode .container-fluid h4.text-navy-dark,
+html.dark-mode .container-fluid h6.text-navy-dark,
+html.dark-mode .form-label.text-navy-dark,
+
+body.dark-mode .container-fluid h4.text-navy-dark,
+body.dark-mode .container-fluid h6.text-navy-dark,
+body.dark-mode .form-label.text-navy-dark,
+
+html.dark .container-fluid h4.text-navy-dark,
+html.dark .container-fluid h6.text-navy-dark,
+html.dark .form-label.text-navy-dark,
+
+body.dark .container-fluid h4.text-navy-dark,
+body.dark .container-fluid h6.text-navy-dark,
+body.dark .form-label.text-navy-dark {
+    color: #f1f5f9 !important;
+}
+
+/* Riêng tiêu đề danh sách học sinh */
+html[data-bs-theme="dark"] #dynamicTitle,
+body[data-bs-theme="dark"] #dynamicTitle,
+html.dark-mode #dynamicTitle,
+body.dark-mode #dynamicTitle,
+html.dark #dynamicTitle,
+body.dark #dynamicTitle {
+    color: #f8fafc !important;
 }

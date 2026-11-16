@@ -15,6 +15,7 @@ document.addEventListener("DOMContentLoaded", function() {
     let currentLop = selectLop.value;
     let currentMon = '';
     let dsHocSinh = [];
+    let hinhThucMonHienTai = '';
 
     // Map mã PC/NL thực tế trong CSDL
     // Phẩm chất: PC1 -> PCNL01, ..., PC5 -> PCNL05
@@ -94,10 +95,12 @@ document.addEventListener("DOMContentLoaded", function() {
                         document.querySelectorAll('.custom-tabs .nav-link').forEach(a => a.classList.remove('active'));
                         this.classList.add('active');
                         currentMon = this.getAttribute('data-mon');
+                        hinhThucMonHienTai = mon.hinh_thuc_danh_gia; // THÊM DÒNG NÀY
                         loadDanhSach();
                     });
                 });
                 currentMon = res.data[0].ma_mon;
+                hinhThucMonHienTai = res.data[0].hinh_thuc_danh_gia; // THÊM DÒNG NÀY
                 loadDanhSach();
             } else {
                 monHocTabs.innerHTML = '<li class="nav-item"><span class="nav-link py-3 text-danger">Không có môn học</span></li>';
@@ -169,46 +172,66 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
+function canNhapDiem() {
+        if (!currentLop || !hinhThucMonHienTai) return false;
+        const khoi = parseInt(currentLop.split('_')[0]);
+        if (hinhThucMonHienTai === 'diem_va_chu') return true;
+        if (hinhThucMonHienTai === 'diem_va_chu_tu_k3' && khoi >= 3) return true;
+        if (hinhThucMonHienTai === 'diem_va_chu_tu_k4' && khoi >= 4) return true;
+        return false;
+    }
+
     function renderTable() {
         let dot = selectDotNhap.value; 
+
+        // Lấy tên học kỳ (I hoặc II) để hiển thị động lên Thead
+        const hk = document.querySelector('input[name="btnHocKy"]:checked').value;
+        const romanHk = (hk === 'HK1') ? 'I' : 'II';
         
         if (pageType === 'subject') {
+            const hasDiem = canNhapDiem(); // Kiểm tra xem môn học có cần cột điểm không
+
+            // Đã trả lại chữ "Giữa học kỳ" như thiết kế gốc của bạn
             thead.innerHTML = `
                 <tr>
                     <th rowspan="2" width="5%">STT</th>
                     <th rowspan="2" width="25%">Họ và tên</th>
-                    ${(dot==='all' || dot==='giua_ky') ? '<th colspan="2">Giữa học kỳ</th>' : ''}
-                    ${(dot==='all' || dot==='cuoi_ky') ? '<th colspan="3">Cuối học kỳ I</th>' : ''}
+                    ${(dot==='all' || dot==='giua_ky') ? `<th colspan="2">Giữa học kỳ</th>` : ''}
+                    ${(dot==='all' || dot==='cuoi_ky') ? `<th colspan="${hasDiem ? 3 : 2}">Cuối học kỳ ${romanHk}</th>` : ''}
                 </tr>
                 <tr>
                     ${(dot==='all' || dot==='giua_ky') ? '<th>Mức đạt được</th><th>Nhận xét GK</th>' : ''}
-                    ${(dot==='all' || dot==='cuoi_ky') ? '<th>Mức đạt được</th><th>Điểm KTĐK</th><th>Nhận xét</th>' : ''}
+                    ${(dot==='all' || dot==='cuoi_ky') ? `<th>Mức đạt được</th>${hasDiem ? '<th>Điểm KTĐK</th>' : ''}<th>Nhận xét</th>` : ''}
                 </tr>
             `;
             tbody.innerHTML = '';
-            if(dsHocSinh.length === 0) return tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">Lớp chưa có học sinh.</td></tr>';
+            if(dsHocSinh.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">Lớp chưa có học sinh.</td></tr>';
+                return;
+            }
 
+            // Gắn lại đúng 100% class HTML gốc của bạn để giữ nguyên màu sắc
             dsHocSinh.forEach((hs, idx) => {
                 const tr = document.createElement('tr');
                 let html = `
-                    <td class="fw-bold">${idx + 1}</td>
-                    <td class="text-start">
+                    <td class="fw-bold align-middle">${idx + 1}</td>
+                    <td class="text-start align-middle">
                         <div class="fw-bold student-name">${hs.ho} ${hs.ten}</div>
                         <div style="font-size: 0.75rem;" class="text-muted">${hs.ma_hs}</div>
                     </td>
                 `;
                 if (dot==='all' || dot==='giua_ky') {
                     html += `
-                        <td>${createSelectHtml('subject', hs.muc_dat_gk, hs.ma_hs, 'gk1', 'muc_dat_gk')}</td>
-                        <td><input type="text" data-hs="${hs.ma_hs}" data-field="nx_gk" class="input-nx text-muted val-input" value="${hs.nx_gk || ''}"></td>
+                        <td class="align-middle">${createSelectHtml('subject', hs.muc_dat_gk, hs.ma_hs, 'gk1', 'muc_dat_gk')}</td>
+                        <td class="align-middle"><input type="text" data-hs="${hs.ma_hs}" data-field="nx_gk" class="input-nx text-muted val-input" value="${hs.nx_gk || ''}"></td>
                     `;
                 }
                 if (dot==='all' || dot==='cuoi_ky') {
                     let val_diem_ck = (hs.diem_ck !== null && hs.diem_ck !== undefined && hs.diem_ck !== '') ? Math.round(Number(hs.diem_ck)) : '';
                     html += `
-                        <td>${createSelectHtml('subject', hs.muc_dat_ck, hs.ma_hs, 'ck2', 'muc_dat_ck')}</td>
-                        <td><input type="number" min="0" max="10" step="1" data-hs="${hs.ma_hs}" data-field="diem_ck" class="fw-bold grade-text-color val-input" value="${val_diem_ck}"></td>
-                        <td><input type="text" data-hs="${hs.ma_hs}" data-field="nx_ck" class="input-nx text-muted val-input" value="${hs.nx_ck || ''}"></td>
+                        <td class="align-middle">${createSelectHtml('subject', hs.muc_dat_ck, hs.ma_hs, 'ck2', 'muc_dat_ck')}</td>
+                        ${hasDiem ? `<td class="align-middle"><input type="number" min="0" max="10" step="1" data-hs="${hs.ma_hs}" data-field="diem_ck" class="fw-bold grade-text-color val-input" value="${val_diem_ck}"></td>` : ''}
+                        <td class="align-middle"><input type="text" data-hs="${hs.ma_hs}" data-field="nx_ck" class="input-nx text-muted val-input" value="${hs.nx_ck || ''}"></td>
                     `;
                 }
                 tr.innerHTML = html;
@@ -225,8 +248,8 @@ document.addEventListener("DOMContentLoaded", function() {
                 <tr>
                     <th rowspan="2" width="5%">STT</th>
                     <th rowspan="2" width="20%">Họ và tên</th>
-                    ${(dot==='all' || dot==='giua_ky') ? `<th colspan="${colCount+1}">Giữa học kỳ I</th>` : ''}
-                    ${(dot==='all' || dot==='cuoi_ky') ? `<th colspan="${colCount+1}">Cuối học kỳ I</th>` : ''}
+                    ${(dot==='all' || dot==='giua_ky') ? `<th colspan="${colCount+1}">Giữa học kỳ</th>` : ''}
+                    ${(dot==='all' || dot==='cuoi_ky') ? `<th colspan="${colCount+1}">Cuối học kỳ ${romanHk}</th>` : ''}
                 </tr>
                 <tr>
                     ${(dot==='all' || dot==='giua_ky') ? thCols + '<th>Nhận xét GK</th>' : ''}
@@ -234,30 +257,33 @@ document.addEventListener("DOMContentLoaded", function() {
                 </tr>
             `;
             tbody.innerHTML = '';
-            if(dsHocSinh.length === 0) return tbody.innerHTML = '<tr><td colspan="15" class="text-center text-muted py-4">Lớp chưa có học sinh.</td></tr>';
+            if(dsHocSinh.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="15" class="text-center text-muted py-4">Lớp chưa có học sinh.</td></tr>';
+                return;
+            }
 
             dsHocSinh.forEach((hs, idx) => {
                 const tr = document.createElement('tr');
                 let html = `
-                    <td class="fw-bold">${idx + 1}</td>
-                    <td class="text-start">
+                    <td class="fw-bold align-middle">${idx + 1}</td>
+                    <td class="text-start align-middle">
                         <div class="fw-bold student-name">${hs.ho} ${hs.ten}</div>
                         <div style="font-size: 0.75rem;" class="text-muted">${hs.ma_hs}</div>
                     </td>
                 `;
                 if (dot==='all' || dot==='giua_ky') {
                     for(let i=1; i<=colCount; i++) {
-                        let fieldName = `gk_${mapPcnlCode(pageType, i)}`; // Đổi data-field thành chuẩn DB (VD: gk_PCNL01)
-                        html += `<td>${createSelectHtml(pageType, hs[fieldName], hs.ma_hs, 'gk_'+i, fieldName)}</td>`;
+                        let fieldName = `gk_${mapPcnlCode(pageType, i)}`; 
+                        html += `<td class="align-middle">${createSelectHtml(pageType, hs[fieldName], hs.ma_hs, 'gk_'+i, fieldName)}</td>`;
                     }
-                    html += `<td><input type="text" data-hs="${hs.ma_hs}" data-field="nx_gk" class="input-nx text-muted val-input" value="${hs.nx_gk || ''}"></td>`;
+                    html += `<td class="align-middle"><input type="text" data-hs="${hs.ma_hs}" data-field="nx_gk" class="input-nx text-muted val-input" value="${hs.nx_gk || ''}"></td>`;
                 }
                 if (dot==='all' || dot==='cuoi_ky') {
                     for(let i=1; i<=colCount; i++) {
-                        let fieldName = `ck_${mapPcnlCode(pageType, i)}`; // Đổi data-field thành chuẩn DB
-                        html += `<td>${createSelectHtml(pageType, hs[fieldName], hs.ma_hs, 'ck_'+i, fieldName)}</td>`;
+                        let fieldName = `ck_${mapPcnlCode(pageType, i)}`; 
+                        html += `<td class="align-middle">${createSelectHtml(pageType, hs[fieldName], hs.ma_hs, 'ck_'+i, fieldName)}</td>`;
                     }
-                    html += `<td><input type="text" data-hs="${hs.ma_hs}" data-field="nx_ck" class="input-nx text-muted val-input" value="${hs.nx_ck || ''}"></td>`;
+                    html += `<td class="align-middle"><input type="text" data-hs="${hs.ma_hs}" data-field="nx_ck" class="input-nx text-muted val-input" value="${hs.nx_ck || ''}"></td>`;
                 }
                 tr.innerHTML = html;
                 tbody.appendChild(tr);
@@ -265,6 +291,7 @@ document.addEventListener("DOMContentLoaded", function() {
         }
         attachKeydownEvents();
     }
+
 
     // ==========================================
     // 1. XUẤT EXCEL 

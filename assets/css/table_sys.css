@@ -1,0 +1,89 @@
+/* Định dạng cơ bản cho Bảng */
+.custom-sys-table {
+    margin-bottom: 0;
+}
+.custom-sys-table th, 
+.custom-sys-table td {
+    vertical-align: middle !important; /* Luôn canh giữa theo chiều dọc */
+    padding: 12px;
+}
+
+/* 1. Phần Tiêu đề Bảng (Thead) */
+.custom-sys-table .table-navy-custom th {
+    background-color: var(--navy-medium) !important; /* Xanh Navy nhạt hơn chút (#205295) */
+    color: white !important;
+    border-color: var(--navy-deep) !important; /* Viền giữa các ô tiêu đề */
+    font-size: 0.85rem;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+/* 2. Phần Nội dung Bảng (Tbody) */
+.custom-sys-table tbody td {
+    border-bottom: 1px solid #e2e8f0; /* Viền dưới nhẹ nhàng */
+}
+/* Hiệu ứng Hover dòng */
+.custom-sys-table tbody tr:hover td {
+    background-color: rgba(44, 116, 179, 0.05); /* Tương đương #f8fafc nhạt */
+}
+
+/* Màu sắc chữ chuẩn cho Nội dung */
+.custom-sys-table .text-navy-dark { color: var(--navy-dark) !important; }
+.custom-sys-table .text-muted { color: #64748b !important; }
+
+/* ---------------------------------------------------
+   DARK MODE CHO BẢNG
+--------------------------------------------------- */
+[data-bs-theme="dark"] .custom-sys-table .table-navy-custom th {
+    background-color: #144272 !important; 
+    border-color: #0A2647 !important;
+}
+
+[data-bs-theme="dark"] .custom-sys-table tbody td {
+    background-color: transparent !important; /* Để nhận màu nền của thẻ bọc ngoài (Card) */
+    color: #f8fafc !important;
+    border-bottom-color: #1e293b !important;
+}
+[data-bs-theme="dark"] .custom-sys-table tbody tr:hover td {
+    background-color: rgba(56, 189, 248, 0.1) !important;
+}
+[data-bs-theme="dark"] .custom-sys-table .text-navy-dark { color: #38bdf8 !important; }
+[data-bs-theme="dark"] .custom-sys-table .text-muted { color: #94a3b8 !important; }
+
+/* =========================================
+   THIẾT KẾ NÚT BẤM (BUTTON) CHUẨN CỦA HỆ THỐNG
+========================================= */
+
+/* 1. Nút Navy Chính (Action chính) */
+.btn-navy-bright, 
+.btn-navy-bright i {
+    background-color: var(--navy-bright) !important;
+    border-color: var(--navy-bright) !important;
+    color: #ffffff !important; /* Bắt buộc chữ trắng */
+}
+.btn-navy-bright:hover {
+    background-color: var(--navy-medium) !important;
+    border-color: var(--navy-medium) !important;
+}
+
+/* 2. Nút Outline (Chức năng phụ như Export, Back) */
+.custom-btn-outline {
+    background-color: #ffffff;
+    color: #475569;
+    border-color: #cbd5e1;
+}
+.custom-btn-outline:hover {
+    background-color: #f1f5f9;
+    color: #1e293b;
+}
+
+/* Outline Dark Mode */
+[data-bs-theme="dark"] .custom-btn-outline {
+    background-color: transparent !important;
+    color: #e2e8f0 !important;
+    border-color: #334155 !important;
+}
+[data-bs-theme="dark"] .custom-btn-outline:hover {
+    background-color: #1e293b !important;
+    color: #ffffff !important;
+}

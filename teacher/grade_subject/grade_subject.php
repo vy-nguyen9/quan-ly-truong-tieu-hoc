@@ -11,16 +11,17 @@ $ma_gv = $_SESSION['user_id'];
 $sql_nam = "SELECT ma_nam FROM nam_hoc WHERE CURDATE() BETWEEN ngay_bat_dau AND ngay_ket_thuc LIMIT 1";
 $result_nam = mysqli_query($conn, $sql_nam);
 $nam_hoc_hien_tai = mysqli_fetch_assoc($result_nam)['ma_nam'] ?? '2026-2027';
+$hoc_ky_hien_tai = $get_hk ?? 'HK1';
 
 $sql_lop = "
     SELECT DISTINCT pcd.khoi, pcd.ma_nhom_lop, pcd.stt, pcd.ma_truong, lh.chu_nhiem 
     FROM phan_cong_day pcd
     JOIN lop_hoc lh ON pcd.ma_nam = lh.ma_nam AND pcd.khoi = lh.khoi AND pcd.ma_nhom_lop = lh.ma_nhom_lop AND pcd.stt = lh.stt AND pcd.ma_truong = lh.ma_truong
-    WHERE pcd.ma_nguoi_dung = ? AND pcd.ma_nam = ?
+    WHERE pcd.ma_nguoi_dung = ? AND pcd.ma_nam = ? AND pcd.hoc_ky = ?
     ORDER BY pcd.khoi, pcd.stt
 ";
 $stmt_lop = mysqli_prepare($conn, $sql_lop);
-mysqli_stmt_bind_param($stmt_lop, "ss", $ma_gv, $nam_hoc_hien_tai);
+mysqli_stmt_bind_param($stmt_lop, "sss", $ma_gv, $nam_hoc_hien_tai, $hoc_ky_hien_tai);
 mysqli_stmt_execute($stmt_lop);
 $danh_sach_lop = mysqli_fetch_all(mysqli_stmt_get_result($stmt_lop), MYSQLI_ASSOC);
 
@@ -123,7 +124,7 @@ $get_dot = $_GET['dot'] ?? 'all';
             <div class="d-flex gap-2">
                 <input type="file" id="importExcel" accept=".xlsx, .xls" class="d-none">
                 <button class="btn btn-sm btn-outline-secondary fw-bold bg-white shadow-sm" onclick="document.getElementById('importExcel').click()"><i class="fa-solid fa-file-import me-1"></i> Nhập dữ liệu</button>
-                <button class="btn btn-sm btn-outline-secondary fw-bold bg-white shadow-sm" id="btnExport"><i class="fa-solid fa-file-export me-1"></i> Xuất Excel</button>
+                <button class="btn btn-sm btn-outline-secondary fw-bold bg-white shadow-sm" id="btnExport"><i class="fa-solid fa-file-export me-1"></i> Xuất dữ liệu</button>
                 <button class="btn btn-sm btn-navy-bright fw-bold text-white shadow-sm px-4" id="btnLuuDiem"><i class="fa-solid fa-floppy-disk me-1"></i> Lưu</button>
             </div>
         </div>
