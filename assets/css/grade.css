@@ -286,3 +286,340 @@
 [data-bs-theme="dark"] .stepper-item:not(:last-child)::after {
     background-color: var(--border-strong) !important;
 }
+
+/* ==========================================================================
+   POPOVER NHẬP & GỢI Ý NHẬN XÉT CHI TIẾT TỪNG PHẨM CHẤT / NĂNG LỰC
+   ========================================================================== */
+.pcnl-nx-wrap {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    width: 100%;
+    min-width: 280px;
+}
+
+.pcnl-summary-box {
+    width: 100%;
+    min-height: 38px;
+    padding: 7px 32px 7px 12px;
+    border: 1px solid var(--input-border);
+    border-radius: 6px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 0.86rem;
+    font-weight: 400;
+    line-height: 1.45;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: normal;
+    word-break: break-word;
+}
+
+.pcnl-summary-box:hover,
+.pcnl-summary-box:focus {
+    outline: none;
+    border-color: var(--input-focus-border);
+    box-shadow: 0 0 0 3px var(--input-focus-ring);
+    background: var(--bg-surface-alt);
+}
+
+.pcnl-summary-line {
+    margin-bottom: 3px;
+}
+
+.pcnl-summary-line:last-child {
+    margin-bottom: 0;
+}
+
+.pcnl-nx-count-pill {
+    position: absolute;
+    right: 26px;
+    top: 9px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--bg-surface-alt);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-color);
+    pointer-events: none;
+}
+
+.pcnl-nx-count-pill.is-full {
+    background: var(--status-success-bg);
+    color: var(--status-success);
+    border-color: var(--status-success-border);
+}
+
+.pcnl-nx-badge-icon {
+    position: absolute;
+    right: 9px;
+    top: 11px;
+    font-size: 0.78rem;
+    color: var(--text-accent);
+    opacity: 0.8;
+    pointer-events: none;
+}
+
+/* ==========================================================================
+   CỐ ĐỊNH TIÊU ĐỀ BẢNG (STICKY HEADER) & CỘT HỌ TÊN KHI LƯỚT DANH SÁCH
+   ========================================================================== */
+#bangDiemCard .table-responsive {
+    max-height: calc(100vh - 250px);
+    min-height: 360px;
+    overflow: auto;
+    position: relative;
+}
+
+.custom-grade-table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.custom-grade-table th {
+    white-space: nowrap;
+}
+
+/* Cố định hàng 1 của tiêu đề (Giữa học kỳ / Cuối học kỳ) */
+.custom-grade-table thead tr:first-child th {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+}
+
+/* Cố định hàng 2 của tiêu đề (Tên từng phẩm chất / năng lực) */
+.custom-grade-table thead tr:nth-child(2) th {
+    position: sticky;
+    top: 43px;
+    z-index: 14;
+    box-shadow: 0 2px 4px rgba(22, 33, 59, 0.12);
+}
+
+/* Cố định 2 cột đầu (STT và Họ và tên) khi cuộn ngang */
+.custom-grade-table thead tr:first-child th:nth-child(1),
+.custom-grade-table tbody td:nth-child(1) {
+    position: sticky;
+    left: 0;
+}
+
+.custom-grade-table thead tr:first-child th:nth-child(2),
+.custom-grade-table tbody td:nth-child(2) {
+    position: sticky;
+    left: 50px;
+    box-shadow: 2px 0 5px rgba(22, 33, 59, 0.06);
+}
+
+/* Đảm bảo góc giao nhau (STT, Họ và tên trên header) luôn nằm trên cùng */
+.custom-grade-table thead tr:first-child th:nth-child(1),
+.custom-grade-table thead tr:first-child th:nth-child(2) {
+    z-index: 20;
+}
+
+.custom-grade-table tbody td:nth-child(1),
+.custom-grade-table tbody td:nth-child(2) {
+    z-index: 10;
+    background-color: var(--bg-surface);
+}
+
+.custom-grade-table tbody tr:hover td:nth-child(1),
+.custom-grade-table tbody tr:hover td:nth-child(2) {
+    background-color: var(--bg-surface-hover);
+}
+
+.pcnl-suggestion-popover {
+    position: fixed;
+    z-index: 1080;
+    width: 460px;
+    max-width: calc(100vw - 24px);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    box-shadow: var(--dropdown-shadow);
+    overflow: hidden;
+    display: none;
+    text-align: left;
+}
+
+.pcnl-sug-header {
+    padding: 10px 14px;
+    background: var(--bg-surface-alt);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.pcnl-sug-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text-heading);
+}
+
+.pcnl-btn-autofill {
+    background: var(--brand-gradient);
+    color: #ffffff;
+    border: none;
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.pcnl-btn-autofill:hover {
+    background: var(--brand-gradient-hover);
+}
+
+.pcnl-sug-body {
+    max-height: 340px;
+    overflow-y: auto;
+    padding: 10px 12px;
+}
+
+.pcnl-crit-row {
+    margin-bottom: 10px;
+    position: relative;
+}
+
+.pcnl-crit-row:last-child {
+    margin-bottom: 0;
+}
+
+.pcnl-crit-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.pcnl-crit-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.pcnl-level-text {
+    font-weight: 400;
+    color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   TRẠNG THÁI MÀU Ô NHẬP PCNL (PHỐI THEO BẢNG MÀU NAVY - TÍM MẬN CỦA STYLE.CSS)
+   ========================================================================== */
+/* 1. Chưa nhập mức đạt: Tím mận dịu + viền nét đứt đồng bộ brand */
+.custom-grade-table input.custom-select-grade.pcnl-state-empty {
+    background-color: rgba(82, 54, 111, 0.12) !important;
+    border: 1.5px dashed rgba(134, 57, 110, 0.55) !important;
+}
+
+/* 2. Đã nhập mức đạt nhưng chưa có nhận xét: Xanh slate nhạt (--bg-surface-hover) */
+.custom-grade-table input.custom-select-grade.pcnl-state-no-nx {
+    background-color: var(--bg-surface-hover) !important;
+    border: 1px solid #9FB1CE !important;
+}
+
+/* 3. Đã nhập đủ cả mức đạt và nhận xét: Nền trắng chuẩn */
+.custom-grade-table input.custom-select-grade.pcnl-state-complete {
+    background-color: var(--input-bg) !important;
+    border: 1px solid var(--input-border) !important;
+}
+
+/* Dark Mode cho 3 trạng thái trên */
+[data-bs-theme="dark"] .custom-grade-table input.custom-select-grade.pcnl-state-empty {
+    background-color: rgba(134, 57, 110, 0.24) !important;
+    border: 1.5px dashed rgba(226, 106, 153, 0.55) !important;
+}
+
+[data-bs-theme="dark"] .custom-grade-table input.custom-select-grade.pcnl-state-no-nx {
+    background-color: var(--bg-surface-alt) !important;
+    border: 1px solid var(--border-strong) !important;
+}
+
+[data-bs-theme="dark"] .custom-grade-table input.custom-select-grade.pcnl-state-complete {
+    background-color: var(--input-bg) !important;
+    border: 1px solid var(--input-border) !important;
+}
+
+.pcnl-pick-sample {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-accent);
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.pcnl-pick-sample:hover {
+    text-decoration: underline;
+}
+
+.pcnl-crit-input {
+    width: 100% !important;
+    max-width: 100% !important;
+    text-align: left !important;
+    font-weight: 400 !important;
+    font-size: 0.84rem !important;
+    padding: 6px 10px !important;
+    border: 1px solid var(--input-border);
+    border-radius: 6px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+}
+
+.pcnl-crit-input:focus {
+    border-color: var(--input-focus-border) !important;
+    box-shadow: 0 0 0 3px var(--input-focus-ring) !important;
+}
+
+.pcnl-sample-dropdown {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 1090;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    box-shadow: var(--dropdown-shadow);
+    margin-top: 2px;
+    max-height: 150px;
+    overflow-y: auto;
+}
+
+.pcnl-sample-opt {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    padding: 7px 10px;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.pcnl-sample-opt:hover {
+    background: var(--bg-surface-hover);
+    color: var(--text-accent);
+}
+
+.pcnl-sug-footer {
+    padding: 8px 14px;
+    background: var(--bg-surface-alt);
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+}

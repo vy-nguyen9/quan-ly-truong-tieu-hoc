@@ -9,7 +9,7 @@ require_once '../../config/database.php';
 $ma_gv = $_SESSION['user_id'];
 $sql_nam = "SELECT ma_nam FROM nam_hoc WHERE CURDATE() BETWEEN ngay_bat_dau AND ngay_ket_thuc LIMIT 1";
 $result_nam = mysqli_query($conn, $sql_nam);
-$nam_hoc_hien_tai = mysqli_fetch_assoc($result_nam)['ma_nam'] ?? '2026-2027';
+$nam_hoc_hien_tai = mysqli_fetch_assoc($result_nam)['ma_nam'] ?? '2526';
 
 $sql_lop = "
     SELECT DISTINCT khoi, ma_nhom_lop, stt, ma_truong, chu_nhiem 
@@ -66,7 +66,7 @@ $get_dot = $_GET['dot'] ?? 'all';
     <!-- BỘ LỌC -->
     <div class="card border-0 shadow-sm rounded-4 mb-4 main-card p-2 d-flex flex-row align-items-center gap-2 flex-wrap" style="background-color: var(--bg-surface);">
         <select class="form-select shadow-none bg-light fw-bold text-navy-dark w-auto custom-input" id="selectLop">
-            <option value="" disabled <?= empty($get_lop) ? 'selected' : '' ?>><i class="fa-solid fa-list"></i> Chọn lớp chủ nhiệm</option>
+            <option value="" disabled <?= empty($get_lop) ? 'selected' : '' ?>>Chọn lớp chủ nhiệm</option>
             <?php foreach ($danh_sach_lop as $lop): ?>
                 <?php 
                     $val = $lop['khoi'] . '_' . $lop['ma_nhom_lop'] . '_' . $lop['stt'] . '_' . $lop['ma_truong']; 
@@ -93,13 +93,6 @@ $get_dot = $_GET['dot'] ?? 'all';
                 <option value="cuoi_ky" <?= ($get_dot=='cuoi_ky')?'selected':'' ?>>Cuối học kỳ</option>
             </select>
         </div>
-
-        <!-- <div class="ms-auto d-flex align-items-center gap-2">
-            <span class="small text-muted fw-medium text-nowrap">Mặt đánh giá:</span>
-            <select class="form-select form-select-sm shadow-none custom-input fw-bold border-0 bg-transparent text-navy-dark" disabled>
-                <option selected>Năng lực chung</option>
-            </select>
-        </div> -->
     </div>
 
     <!-- BẢNG ĐÁNH GIÁ -->
@@ -115,9 +108,8 @@ $get_dot = $_GET['dot'] ?? 'all';
         </div>
 
         <div class="card-body p-0">
-            <!-- Xóa class text-danger gây lỗi hiển thị màu vàng -->
             <div class="custom-alert-info p-2 px-3 small border-bottom">
-                Trong các cột đánh giá: Tốt nhập <strong>T hoặc 1</strong>, Đạt nhập <strong>Đ hoặc 2</strong>, Cần cố gắng nhập <strong>C hoặc 3</strong>.
+                Trong các cột đánh giá: Tốt nhập <strong>T hoặc 1</strong>, Đạt nhập <strong>Đ hoặc 2</strong>, Cần cố gắng nhập <strong>C hoặc 3</strong>. Nhấn vào ô <strong>Nhận xét</strong> để nhập riêng hoặc chọn gợi ý mẫu cho từng năng lực.
             </div>
 
             <div class="table-responsive">

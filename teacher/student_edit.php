@@ -164,7 +164,7 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
 <div class="container-fluid py-4 bg-slate-50">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h4 class="fw-bold text-navy-dark mb-0">Chỉnh sửa hồ sơ: <?= htmlspecialchars($user['ho'] . ' ' . $user['ten']) ?></h4>
-        <a href="students.php" class="btn btn-outline-secondary bg-white fw-bold"><i class="fa-solid fa-arrow-left me-1"></i> Trở về</a>
+        <a href="students.php" class="btn btn-outline-secondary bg-white fw-bold"><i class="fa-solid fa-arrow-left me-1"></i> Quay về danh sách</a>
     </div>
 
     <?php if ($msg): ?>
@@ -276,7 +276,7 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
                         <input type="date" name="ngay_vao_lop" class="form-control custom-input" value="<?= $user['ngay_vao_lop'] ?>">
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label small fw-semibold">Cơ sở / Điểm trường</label>
+                        <label class="form-label small fw-semibold">Điểm trường</label>
                         <select name="ma_diem_truong" class="form-select custom-input">
                             <option value="">-- Chọn cơ sở --</option>
                             <?php foreach ($diem_truong_list as $dt): ?>

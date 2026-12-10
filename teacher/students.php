@@ -211,7 +211,7 @@ $hasActiveFilter = ($searchKeyword !== '' || $genderFilter !== '' || $letterFilt
                         <div class="card-identity-block">
                             <h2 class="card-student-name"><?= htmlspecialchars($fullName) ?></h2>
                             <div class="card-student-id"><?= htmlspecialchars($hs['ma_hs']) ?></div>
-                            <div class="card-student-dob">Ngày sinh: <?= htmlspecialchars($ngaySinhText) ?></div>
+                            <div class="card-student-dob"><?= htmlspecialchars($ngaySinhText) ?></div>
                         </div>
 
                         <!-- 2 liên kết gạch chân liền mạch (không >>) -->

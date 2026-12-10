@@ -9,7 +9,7 @@ require_once '../../config/database.php';
 $ma_gv = $_SESSION['user_id'];
 $sql_nam = "SELECT ma_nam FROM nam_hoc WHERE CURDATE() BETWEEN ngay_bat_dau AND ngay_ket_thuc LIMIT 1";
 $result_nam = mysqli_query($conn, $sql_nam);
-$nam_hoc_hien_tai = mysqli_fetch_assoc($result_nam)['ma_nam'] ?? '2026-2027';
+$nam_hoc_hien_tai = mysqli_fetch_assoc($result_nam)['ma_nam'] ?? '2526';
 
 $sql_lop = "
     SELECT DISTINCT khoi, ma_nhom_lop, stt, ma_truong, chu_nhiem 
@@ -39,20 +39,26 @@ $get_dot = $_GET['dot'] ?? 'all';
 
     <!-- STEPPER -->
     <div class="card border-0 shadow-sm rounded-4 mb-4 main-card">
-        <div class="card-body p-4">
-            <div class="stepper-wrapper">
-                <a href="grade_subject.php" id="step-subject" class="stepper-item text-decoration-none">
-                    <div class="step-counter">1</div>
-                    <div class="step-name">Đánh giá môn học & HĐGD</div>
-                </a>
-                <a href="grade_quality.php" id="step-quality" class="stepper-item active text-decoration-none">
-                    <div class="step-counter">2</div>
-                    <div class="step-name">Đánh giá phẩm chất</div>
-                </a>
-                <a id="step-ability" class="stepper-item text-decoration-none">
-                    <div class="step-counter">3</div>
-                    <div class="step-name">Đánh giá năng lực</div>
-                </a>
+        <div class="card-header bg-light border-bottom p-3 d-flex justify-content-between align-items-center cursor-pointer" data-bs-toggle="collapse" data-bs-target="#stepperCollapse">
+            <h6 class="fw-bold text-navy-dark mb-0">Luồng nhập điểm</h6>
+            <i class="fa-solid fa-chevron-up transition-icon" id="stepperIcon"></i>
+        </div>
+        <div class="collapse show" id="stepperCollapse">
+            <div class="card-body p-4">
+                <div class="stepper-wrapper">
+                    <a href="grade_subject.php" id="step-subject" class="stepper-item text-decoration-none">
+                        <div class="step-counter">1</div>
+                        <div class="step-name">Đánh giá môn học & HĐGD</div>
+                    </a>
+                    <a href="grade_quality.php" id="step-quality" class="stepper-item active text-decoration-none">
+                        <div class="step-counter">2</div>
+                        <div class="step-name">Đánh giá phẩm chất</div>
+                    </a>
+                    <a href="grade_ability.php" id="step-ability" class="stepper-item text-decoration-none">
+                        <div class="step-counter">3</div>
+                        <div class="step-name">Đánh giá năng lực</div>
+                    </a>
+                </div>
             </div>
         </div>
     </div>
@@ -60,7 +66,7 @@ $get_dot = $_GET['dot'] ?? 'all';
     <!-- BỘ LỌC -->
     <div class="card border-0 shadow-sm rounded-4 mb-4 main-card p-2 d-flex flex-row align-items-center gap-2 flex-wrap" style="background-color: var(--bg-surface);">
         <select class="form-select shadow-none bg-light fw-bold text-navy-dark w-auto custom-input" id="selectLop">
-            <option value="" disabled <?= empty($get_lop) ? 'selected' : '' ?>><i class="fa-solid fa-list"></i> Chọn lớp chủ nhiệm</option>
+            <option value="" disabled <?= empty($get_lop) ? 'selected' : '' ?>>Chọn lớp chủ nhiệm</option>
             <?php foreach ($danh_sach_lop as $lop): ?>
                 <?php 
                     $val = $lop['khoi'] . '_' . $lop['ma_nhom_lop'] . '_' . $lop['stt'] . '_' . $lop['ma_truong']; 
@@ -87,13 +93,6 @@ $get_dot = $_GET['dot'] ?? 'all';
                 <option value="cuoi_ky" <?= ($get_dot=='cuoi_ky')?'selected':'' ?>>Cuối học kỳ</option>
             </select>
         </div>
-
-        <!-- <div class="ms-auto d-flex align-items-center gap-2">
-            <span class="small text-muted fw-medium text-nowrap">Mặt đánh giá:</span>
-            <select class="form-select form-select-sm shadow-none custom-input fw-bold border-0 bg-transparent text-navy-dark" disabled>
-                <option selected>Phẩm chất cơ bản</option>
-            </select>
-        </div> -->
     </div>
 
     <!-- BẢNG ĐÁNH GIÁ -->
@@ -101,17 +100,15 @@ $get_dot = $_GET['dot'] ?? 'all';
         <div class="card-header bg-light border-bottom p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
             <h6 class="fw-bold text-navy-dark mb-0"><i class="fa-solid fa-list-check me-2"></i>Danh sách đánh giá</h6>
             <div class="d-flex gap-2">
-                <!-- THÊM LẠI NÚT NHẬP DỮ LIỆU BỊ THIẾU -->
                 <input type="file" id="importExcel" accept=".xlsx, .xls" class="d-none">
                 <button class="btn btn-sm btn-outline-secondary fw-bold bg-white shadow-sm" onclick="document.getElementById('importExcel').click()"><i class="fa-solid fa-file-import me-1"></i> Nhập dữ liệu</button>
-                
                 <button class="btn btn-sm btn-outline-secondary fw-bold bg-white shadow-sm" id="btnExport"><i class="fa-solid fa-file-export me-1"></i> Xuất Excel</button>
                 <button class="btn btn-sm btn-navy-bright fw-bold text-white shadow-sm px-4" id="btnLuuDiem"><i class="fa-solid fa-floppy-disk me-1"></i> Lưu</button>
             </div>
         </div>
         <div class="card-body p-0">
             <div class="custom-alert-info p-2 px-3 small border-bottom">
-                Trong các cột đánh giá: Tốt nhập <strong>T hoặc 1</strong>, Đạt nhập <strong>Đ hoặc 2</strong>, Cần cố gắng nhập <strong>C hoặc 3</strong>.
+                Trong các cột đánh giá: Tốt nhập <strong>T hoặc 1</strong>, Đạt nhập <strong>Đ hoặc 2</strong>, Cần cố gắng nhập <strong>C hoặc 3</strong>. Nhấn vào ô <strong>Nhận xét</strong> để nhập riêng hoặc chọn gợi ý mẫu cho từng phẩm chất.
             </div>
             <div class="table-responsive">
                 <table class="table table-bordered table-hover align-middle mb-0 text-center custom-grade-table" id="gradeTable">
