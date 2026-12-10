@@ -100,20 +100,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $sql_del = "DELETE FROM diem_danh WHERE ngay = ? AND tiet_hoc = ? AND ma_nam = ? AND khoi = ? AND ma_nhom_lop = ? AND stt = ? AND ma_truong = ?";
                 $stmt_del = mysqli_prepare($conn, $sql_del);
                 mysqli_stmt_bind_param($stmt_del, "sisssss", $ngay, $tiet, $namHoc, $khoi, $ma_nhom_lop, $stt, $ma_truong);
-                mysqli_stmt_execute($stmt_del);
+                if (!mysqli_stmt_execute($stmt_del)) {
+                    throw new Exception(mysqli_stmt_error($stmt_del));
+                }
 
                 $sql_ins = "INSERT INTO diem_danh (ma_diem_danh, ma_hoc_sinh, ngay, tiet_hoc, trang_thai, ghi_chu, ma_giao_vien, ma_nam, khoi, ma_nhom_lop, stt, ma_truong) 
                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                 $stmt_ins = mysqli_prepare($conn, $sql_ins);
 
+                $thu_tu = 0;
                 foreach ($attendanceList as $item) {
+                    $thu_tu++;
                     $ma_hs = $item['ma_hs'];
                     $trang_thai = $item['trang_thai'];
                     $ghi_chu = $item['ghi_chu'];
-                    $ma_diem_danh = "DD" . date('md', strtotime($ngay)) . $tiet . substr($ma_hs, -3) . rand(10,99);
+                    // varchar(20), tiền tố DD đang dùng: ngày + tiết + thứ tự trong lớp + mã học sinh
+                    $ma_diem_danh = 'DD'
+                        . date('ymd', strtotime($ngay))
+                        . str_pad((string)$tiet, 2, '0', STR_PAD_LEFT)
+                        . str_pad((string)$thu_tu, 2, '0', STR_PAD_LEFT)
+                        . substr(hash('crc32b', $ma_hs), 0, 8);
                     
                     mysqli_stmt_bind_param($stmt_ins, "sssissssssss", $ma_diem_danh, $ma_hs, $ngay, $tiet, $trang_thai, $ghi_chu, $ma_gv, $namHoc, $khoi, $ma_nhom_lop, $stt, $ma_truong);
-                    mysqli_stmt_execute($stmt_ins);
+                    if (!mysqli_stmt_execute($stmt_ins)) {
+                        throw new Exception(mysqli_stmt_error($stmt_ins));
+                    }
                 }
 
                 mysqli_commit($conn);

@@ -1,25 +1,41 @@
 /* Tùy chỉnh input form */
 .custom-input {
-    background-color: #ffffff;
-    border: 1px solid #cbd5e1;
-    color: #334155;
+    background-color: var(--input-bg);
+    border: 1px solid var(--input-border);
+    color: var(--text-primary);
     font-weight: 500;
 }
 .custom-input:focus {
-    border-color: var(--navy-bright);
-    box-shadow: 0 0 0 0.25rem rgba(44, 116, 179, 0.25);
+    border-color: var(--input-focus-border);
+    box-shadow: 0 0 0 0.25rem var(--input-focus-ring);
+}
+
+/* Hiệu ứng hiện ô nhập loại nghỉ khác */
+#otherLeaveTypeGroup {
+    animation: fadeInDown 0.25s ease-out;
+}
+
+@keyframes fadeInDown {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 /* Upload box */
 .upload-box {
-    border-color: #cbd5e1;
-    background-color: #f8fafc;
+    border-color: var(--border-strong);
+    background-color: var(--bg-surface-alt);
     cursor: pointer;
     transition: all 0.2s ease;
 }
 .upload-box:hover {
-    background-color: #f1f5f9;
-    border-color: var(--navy-bright);
+    background-color: var(--bg-surface-hover);
+    border-color: var(--accent);
 }
 
 /* History scrollbar */
@@ -30,64 +46,70 @@
     background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
+    background: var(--scrollbar-thumb);
     border-radius: 10px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8;
+    background: var(--scrollbar-thumb-hover);
+}
+
+/* History item semantic accents */
+.history-item.bg-primary.bg-opacity-10 {
+    background-color: var(--unread-bg) !important;
+    border-color: var(--border-strong) !important;
 }
 
 /* ---------------------------------------------------
    DARK MODE
 --------------------------------------------------- */
 [data-bs-theme="dark"] .bg-slate-50 {
-    background-color: var(--bg-light) !important;
+    background-color: var(--bg-page) !important;
 }
 
 [data-bs-theme="dark"] h4.text-navy-dark,
 [data-bs-theme="dark"] h5.text-navy-dark,
 [data-bs-theme="dark"] h6.text-navy-dark,
 [data-bs-theme="dark"] h3.text-navy-dark {
-    color: #ffffff !important;
+    color: var(--text-heading) !important;
 }
 
 [data-bs-theme="dark"] .stat-card,
 [data-bs-theme="dark"] .main-card {
-    background-color: var(--bs-tertiary-bg) !important;
-    border: 1px solid var(--bs-border-color) !important;
+    background-color: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
 }
 
 [data-bs-theme="dark"] .main-card .card-header {
-    background-color: #071b33 !important;
-    border-bottom-color: var(--bs-border-color) !important;
+    background-color: var(--bg-surface-alt) !important;
+    border-bottom-color: var(--border-color) !important;
 }
 
 [data-bs-theme="dark"] .custom-input {
-    background-color: #071b33 !important;
-    color: #f8fafc !important;
-    border-color: var(--bs-border-color) !important;
+    background-color: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--input-border) !important;
 }
 
 [data-bs-theme="dark"] .upload-box {
-    background-color: #071b33 !important;
-    border-color: #334155;
+    background-color: var(--bg-surface-alt) !important;
+    border-color: var(--border-strong);
 }
 [data-bs-theme="dark"] .upload-box:hover {
-    background-color: #0f172a !important;
-    border-color: var(--navy-bright);
+    background-color: var(--bg-surface-hover) !important;
+    border-color: var(--highlight);
 }
 
 /* Lịch sử thẻ */
 [data-bs-theme="dark"] .history-item {
-    background-color: #0f172a !important;
-    border-color: #334155 !important;
+    background-color: var(--bg-surface-alt) !important;
+    border-color: var(--border-color) !important;
 }
 [data-bs-theme="dark"] .history-item h6 {
-    color: #e2e8f0 !important;
+    color: var(--text-heading) !important;
 }
 [data-bs-theme="dark"] .text-body {
-    color: #e2e8f0 !important;
+    color: var(--text-primary) !important;
 }
 [data-bs-theme="dark"] .text-secondary {
-    color: #94a3b8 !important;
+    color: var(--text-secondary) !important;
 }

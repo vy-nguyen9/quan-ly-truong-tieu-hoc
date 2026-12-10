@@ -1,165 +1,296 @@
-/* Table Thời khóa biểu Custom */
-.table-navy-custom th {
-    background-color: var(--navy-medium) !important;
-    color: white !important;
-    border-color: var(--navy-deep) !important;
-    font-size: 0.85rem;
-    padding: 12px;
+/* =========================================================
+   DASHBOARD STYLES - SYNCED WITH STYLE_2.CSS
+========================================================= */
+
+/* 4 BOX KPI NỔI BẬT THEO BẢNG MÀU THƯƠNG HIỆU */
+.card.kpi-box {
+    border: none !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 8px 22px rgba(29, 53, 109, 0.16) !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    position: relative;
+    overflow: hidden;
 }
 
-/* Các Widget Thống kê */
-.widget-card {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+.card.kpi-box::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.28);
 }
-.widget-card:hover {
+
+.card.kpi-box::after {
+    content: "";
+    position: absolute;
+    right: -18px;
+    bottom: -24px;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    pointer-events: none;
+}
+
+.card.kpi-clickable:hover {
     transform: translateY(-3px);
-    box-shadow: 0 10px 20px rgba(0,0,0,0.08) !important;
-}
-.widget-icon {
-    width: 55px;
-    height: 55px;
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.5rem;
+    box-shadow: 0 12px 28px rgba(29, 53, 109, 0.25) !important;
+    filter: brightness(1.05);
 }
 
-/* Lưới Lịch Calendar (Góc trên phải) */
-.calendar-wrapper { padding: 5px; }
+/* 4 sắc độ đậm, nổi bật đồng bộ --brand-gradient (#1D356D -> #52366F -> #86396E -> #C23E73) */
+.card.kpi-primary {
+    background: linear-gradient(135deg, #1D356D 0%, #2B4C96 100%) !important;
+}
+
+.card.kpi-secondary {
+    background: linear-gradient(135deg, #43326E 0%, #68418C 100%) !important;
+}
+
+.card.kpi-accent {
+    background: linear-gradient(135deg, #75346D 0%, #9E417E 100%) !important;
+}
+
+.card.kpi-highlight {
+    background: linear-gradient(135deg, #A3356A 0%, #C9447A 100%) !important;
+}
+
+.kpi-title {
+    color: rgba(255, 255, 255, 0.90) !important;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.kpi-value {
+    color: #FFFFFF !important;
+    letter-spacing: -0.02em;
+}
+
+.kpi-unit {
+    color: rgba(255, 255, 255, 0.85) !important;
+}
+
+/* Bảng dữ liệu chung trên Dashboard */
+.table-navy-custom th {
+    background-color: var(--table-header-bg) !important;
+    color: #ffffff !important;
+    border-color: var(--table-header-border) !important;
+    font-size: 0.84rem;
+    padding: 11px 12px;
+}
+
+.dashboard-table tbody tr {
+    transition: background-color 0.18s ease;
+}
+
+.dashboard-table tbody tr:hover {
+    background-color: var(--table-row-hover) !important;
+}
+
+.dashboard-table td {
+    padding: 11px 12px;
+    border-color: var(--border-color) !important;
+}
+
+/* Nhãn trạng thái */
+.status-pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    margin: 2px 4px 2px 0;
+}
+
+.pill-warning {
+    background-color: var(--status-warning-bg);
+    color: var(--status-warning);
+    border-color: var(--status-warning-border);
+}
+
+.pill-danger {
+    background-color: var(--status-danger-bg);
+    color: var(--status-danger);
+    border-color: var(--status-danger-border);
+}
+
+/* Nút chuyển học kỳ */
+.term-switch-btn.active {
+    background: var(--brand-gradient) !important;
+    color: #FFFFFF !important;
+    border-color: transparent !important;
+}
+
+/* Lưới Lịch Calendar */
+.calendar-wrapper { padding: 4px; }
 .calendar-grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
     gap: 5px;
     text-align: center;
 }
-.cal-day { font-size: 0.8rem; padding: 5px 0; }
+.cal-day { font-size: 0.8rem; padding: 5px 0; color: var(--text-secondary); }
 .cal-date {
-    font-size: 0.9rem;
-    padding: 8px 0;
+    font-size: 0.88rem;
+    padding: 7px 0;
     border-radius: 8px;
     cursor: pointer;
     transition: all 0.2s ease;
-    color: var(--text-color);
+    color: var(--text-primary);
     font-weight: 500;
 }
-.cal-date:hover { 
-    background-color: rgba(44, 116, 179, 0.1); 
-    color: var(--navy-bright);
+.cal-date:hover {
+    background-color: var(--bg-surface-hover);
+    color: var(--text-accent);
 }
 .cal-date.active {
-    background-color: var(--navy-bright);
-    color: white !important;
+    background: var(--brand-gradient);
+    color: #ffffff !important;
     font-weight: 700;
-    box-shadow: 0 4px 10px rgba(44, 116, 179, 0.3);
+    box-shadow: 0 4px 12px rgba(134, 57, 110, 0.35);
 }
-.cal-date.muted { color: #cbd5e1; opacity: 0.5; }
-
-/* Bảng Thông báo (Góc dưới phải) */
-.custom-list-group .list-group-item {
-    transition: background 0.2s ease;
-    background: transparent;
-}
-.custom-list-group .list-group-item:hover {
-    background-color: rgba(44, 116, 179, 0.05);
-}
-.unread-item {
-    background-color: rgba(44, 116, 179, 0.03) !important;
-    border-left: 3px solid var(--navy-bright) !important;
-}
+.cal-date.muted { color: var(--text-muted); opacity: 0.45; }
 
 /* ==================== DARK MODE ==================== */
-
-/* Màu nền tổng thể trang */
-[data-bs-theme="dark"] .bg-slate-50 { 
-    background-color: #051426 !important; /* Xanh Navy sâu nhất */
+[data-bs-theme="dark"] .card.kpi-box {
+    box-shadow: 0 8px 24px rgba(3, 6, 15, 0.50) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
 }
 
-/* Màu các Card chứa nội dung */
-[data-bs-theme="dark"] .main-card { 
-    background-color: #0A2647 !important; /* Navy cấp 2 */
-    border: 1px solid #144272 !important; 
+[data-bs-theme="dark"] .table-navy-custom th {
+    background-color: var(--table-header-bg) !important;
+    border-color: var(--table-header-border) !important;
 }
-[data-bs-theme="dark"] .main-card .card-header {
-    background-color: #0A2647 !important;
-    border-bottom: 1px solid #144272 !important;
-}
-
-/* Chỉnh màu tiêu đề */
-[data-bs-theme="dark"] .text-navy-dark { color: #f8fafc !important; }
-[data-bs-theme="dark"] .text-navy-bright { color: #38bdf8 !important; }
-
-/* Bảng Thời Khóa Biểu */
-[data-bs-theme="dark"] .table-navy-custom th { 
-    background-color: #144272 !important; 
-    border-color: #0A2647 !important; 
-}
-[data-bs-theme="dark"] .dashboard-table tbody { 
-    background-color: #0A2647 !important; 
-    color: #cbd5e1; 
+[data-bs-theme="dark"] .dashboard-table tbody {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary);
 }
 [data-bs-theme="dark"] .dashboard-table td {
-    border-color: #144272 !important;
+    border-color: var(--border-color) !important;
 }
 
-/* Widget Icon */
-[data-bs-theme="dark"] .widget-icon.bg-navy-bright { 
-    background-color: #144272 !important; 
-    color: #38bdf8 !important;
-}
-[data-bs-theme="dark"] .widget-icon.bg-success {
-    background-color: #064e3b !important;
-    color: #34d399 !important;
-}
-
-/* Calendar */
-[data-bs-theme="dark"] .cal-date { color: #e2e8f0; }
-[data-bs-theme="dark"] .cal-date.muted { color: #475569; }
-[data-bs-theme="dark"] .cal-date:hover { 
-    background-color: rgba(56, 189, 248, 0.2); 
-    color: #38bdf8; 
+[data-bs-theme="dark"] .cal-date { color: var(--text-primary); }
+[data-bs-theme="dark"] .cal-date.muted { color: var(--text-muted); }
+[data-bs-theme="dark"] .cal-date:hover {
+    background-color: var(--bg-surface-hover);
+    color: var(--text-accent);
 }
 [data-bs-theme="dark"] .cal-date.active {
-    background-color: #2C74B3 !important;
+    background: var(--brand-gradient) !important;
 }
 [data-bs-theme="dark"] .calendar-wrapper button {
-    background-color: #144272;
-    color: #f8fafc;
-    border-color: #144272;
-}
-[data-bs-theme="dark"] .calendar-grid {
-    border-color: #144272 !important;
+    background-color: var(--bg-surface-alt);
+    color: var(--text-primary);
+    border-color: var(--border-strong);
 }
 
-/* Thông Báo */
-[data-bs-theme="dark"] .custom-list-group .list-group-item {
-    border-bottom: 1px solid #144272 !important;
-}
-[data-bs-theme="dark"] .custom-list-group .list-group-item:hover { 
-    background-color: #144272; 
-}
-[data-bs-theme="dark"] .unread-item {
-    background-color: #144272 !important;
-    border-left: 3px solid #38bdf8 !important;
+/* =========================================
+   WELCOME BANNER - DYNAMIC SKY
+========================================= */
+.welcome-banner {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    transition: background 1.2s ease, border-color 0.3s ease;
+    min-height: 100px;
 }
 
-/* Tùy chỉnh Nút Outline để tương thích cả 2 chế độ */
-.custom-btn-outline {
-    background-color: #ffffff; /* Sáng mặc định */
-    color: #475569;
-    border-color: #cbd5e1;
+.welcome-banner.sky-dawn {
+    background: linear-gradient(115deg, #22356F 0%, #6A376F 48%, #C23E73 82%, #E27A7A 100%);
 }
-.custom-btn-outline:hover {
-    background-color: #f1f5f9;
-    color: #1e293b;
+.welcome-banner.sky-day {
+    background: linear-gradient(115deg, #1D356D 0%, #2C5296 52%, #4778C4 100%);
+}
+.welcome-banner.sky-sunset {
+    background: linear-gradient(115deg, #1D356D 0%, #52366F 35%, #86396E 68%, #C23E73 100%);
+}
+.welcome-banner.sky-night {
+    background: linear-gradient(115deg, #040814 0%, #0A132E 52%, #161030 100%);
+    border-color: rgba(255, 255, 255, 0.09);
 }
 
-[data-bs-theme="dark"] .custom-btn-outline {
-    background-color: transparent !important;
-    color: #e2e8f0 !important;
-    border-color: #334155 !important;
+.banner-clock-box {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
 }
-[data-bs-theme="dark"] .custom-btn-outline:hover {
-    background-color: #1e293b !important;
-    color: #ffffff !important;
+
+.sky-scene {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    overflow: hidden;
+}
+
+.celestial-body {
+    position: absolute;
+    left: 62%;
+    top: 25%;
+    width: 40px;
+    height: 40px;
+    transform: translate(-50%, -50%);
+    transition: left 1s ease-out, top 1s ease-out;
+}
+
+.sun-orb {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #FFF9D6, #FFD166 55%, #F77F00 100%);
+    box-shadow: 0 0 22px rgba(255, 209, 102, 0.9), 0 0 48px rgba(255, 170, 51, 0.5);
+}
+
+.welcome-banner.sky-sunset .sun-orb,
+.welcome-banner.sky-dawn .sun-orb {
+    background: radial-gradient(circle at 35% 35%, #FFE5B4, #FF8C61 60%, #D94E67 100%);
+    box-shadow: 0 0 24px rgba(255, 140, 97, 0.9), 0 0 50px rgba(194, 62, 115, 0.55);
+}
+
+.moon-orb {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    box-shadow: -8px 4px 0 0 #FFFDF0;
+    filter: drop-shadow(0 0 10px rgba(255, 248, 214, 0.85));
+    display: none;
+}
+
+.welcome-banner.sky-night .sun-orb { display: none; }
+.welcome-banner.sky-night .moon-orb { display: block; }
+
+.sky-stars {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+}
+.welcome-banner.sky-night .sky-stars { opacity: 1; }
+.welcome-banner.sky-dawn .sky-stars,
+.welcome-banner.sky-sunset .sky-stars { opacity: 0.35; }
+
+.star {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #FFF3B0;
+    box-shadow: 0 0 6px #FFE066;
+    animation: twinkle 2s ease-in-out infinite alternate;
+}
+
+.st1  { top: 18%; left: 42%; animation-delay: 0.1s; }
+.st2  { top: 34%; left: 47%; animation-delay: 0.6s; width: 4px; height: 4px; }
+.st3  { top: 72%; left: 45%; animation-delay: 1.1s; }
+.st4  { top: 15%; left: 55%; animation-delay: 0.3s; }
+.st5  { top: 56%; left: 53%; animation-delay: 1.5s; }
+.st6  { top: 24%; left: 64%; animation-delay: 0.8s; width: 4px; height: 4px; }
+.st7  { top: 76%; left: 61%; animation-delay: 0.2s; }
+.st8  { top: 16%; left: 72%; animation-delay: 1.3s; }
+.st9  { top: 48%; left: 76%; animation-delay: 0.5s; }
+.st10 { top: 74%; left: 74%; animation-delay: 1.7s; }
+
+@keyframes twinkle {
+    0%   { opacity: 0.35; transform: scale(0.75); }
+    100% { opacity: 1; transform: scale(1.35); }
 }

@@ -1,12 +1,41 @@
 document.addEventListener("DOMContentLoaded", function() {
     const form = document.getElementById('leaveForm');
+    const maLoaiNghiSelect = document.getElementById('maLoaiNghi');
+    const otherLeaveTypeGroup = document.getElementById('otherLeaveTypeGroup');
+    const loaiNghiKhacInput = document.getElementById('loaiNghiKhac');
+    
     const uploadBox = document.getElementById('uploadBox');
     const fileInput = document.getElementById('fileDinhKem');
     const fileNameDisplay = document.getElementById('fileNameDisplay');
     const btnSubmit = document.getElementById('btnSubmit');
+    const btnReset = document.getElementById('btnReset');
 
     const tuNgay = document.getElementById('tuNgay');
     const denNgay = document.getElementById('denNgay');
+
+    // Hiển thị ô nhập khi chọn loại nghỉ phép là "Khác" (dựa theo data-ten từ CSDL, không hardcode mã)
+    maLoaiNghiSelect.addEventListener('change', function() {
+        const selectedOption = this.options[this.selectedIndex];
+        const tenLoai = (selectedOption.getAttribute('data-ten') || '').trim();
+
+        if (tenLoai === 'khác') {
+            otherLeaveTypeGroup.classList.remove('d-none');
+            loaiNghiKhacInput.setAttribute('required', 'required');
+            loaiNghiKhacInput.focus();
+        } else {
+            otherLeaveTypeGroup.classList.add('d-none');
+            loaiNghiKhacInput.removeAttribute('required');
+            loaiNghiKhacInput.value = '';
+        }
+    });
+
+    // Reset form
+    btnReset.addEventListener('click', function() {
+        otherLeaveTypeGroup.classList.add('d-none');
+        loaiNghiKhacInput.removeAttribute('required');
+        fileNameDisplay.classList.add('d-none');
+        fileNameDisplay.innerHTML = '';
+    });
 
     // UI Trigger cho File Upload
     uploadBox.addEventListener('click', () => fileInput.click());
@@ -27,7 +56,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     // Ràng buộc Ngày tháng
     tuNgay.addEventListener('change', function() {
-        if(denNgay.value && this.value > denNgay.value) {
+        if (denNgay.value && this.value > denNgay.value) {
             denNgay.value = this.value;
         }
         denNgay.min = this.value;
@@ -37,30 +66,14 @@ document.addEventListener("DOMContentLoaded", function() {
     form.addEventListener('submit', function(e) {
         e.preventDefault();
 
-        const loaiNghi = document.getElementById('loaiNghi').value;
-        const gvThay = document.getElementById('gvDayThay').value;
-        const fromDate = tuNgay.value;
-        const toDate = denNgay.value;
-        const lyDo = document.getElementById('lyDo').value;
-
-        if (fromDate > toDate) {
+        if (tuNgay.value > denNgay.value) {
             alert("Ngày bắt đầu không được lớn hơn ngày kết thúc!");
             return;
         }
 
-        // Ghép loại nghỉ và lý do (Phù hợp với cơ sở dữ liệu hiện tại chỉ có 1 cột ly_do)
-        const fullLyDo = `[${loaiNghi}] ${lyDo}`;
+        // Lấy toàn bộ dữ liệu form (bao gồm cả fileDinhKem nếu có)
+        const formData = new FormData(form);
 
-        const formData = new FormData();
-        formData.append('tuNgay', fromDate);
-        formData.append('denNgay', toDate);
-        formData.append('lyDo', fullLyDo);
-        if (gvThay !== "") {
-            formData.append('gvDayThay', gvThay);
-        }
-        // Lưu ý: File đính kèm sẽ không đưa vào formData vì database hiện chưa có cột lưu trữ đường dẫn file. (Sẽ xử lý riêng nếu DB có bổ sung).
-
-        // Đổi trạng thái nút
         const originalBtnText = btnSubmit.innerHTML;
         btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang gửi...';
         btnSubmit.disabled = true;
@@ -73,7 +86,7 @@ document.addEventListener("DOMContentLoaded", function() {
         .then(res => {
             alert(res.message);
             if (res.status === 'success') {
-                window.location.reload(); // Reload trang để cập nhật lịch sử
+                window.location.reload();
             } else {
                 btnSubmit.innerHTML = originalBtnText;
                 btnSubmit.disabled = false;

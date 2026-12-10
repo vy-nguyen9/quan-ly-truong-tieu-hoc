@@ -46,7 +46,7 @@ $ten_truong = $truong_info ? $truong_info['ten_truong'] : 'TRƯỜNG TIỂU HỌ
 
 // Lấy thời khóa biểu
 $sql_tkb = "
-    SELECT ct.thu, ct.tiet, mh.ten_mon, tkb.khoi, tkb.stt 
+    SELECT ct.thu, ct.tiet, mh.ten_mon, tkb.khoi, tkb.ma_nhom_lop, tkb.stt 
     FROM thoi_khoa_bieu tkb
     JOIN chi_tiet_tkb ct ON tkb.ma_tkb = ct.ma_tkb
     JOIN mon_hoc mh ON tkb.ma_mon_hoc = mh.ma_mon
@@ -70,7 +70,7 @@ while ($row = mysqli_fetch_assoc($result_tkb)) {
     $thu = (int)$row['thu'];
     $tiet = (int)$row['tiet'];
     if ($thu >= 2 && $thu <= 6 && $tiet >= 1 && $tiet <= 7) {
-        $cell_content = '<div class="fw-bold text-navy-dark">' . $row['ten_mon'] . '</div><div class="small text-muted">Lớp ' . $row['khoi'] . '/' . $row['stt'] . '</div>';
+        $cell_content = '<div class="fw-bold text-navy-dark">' . $row['ten_mon'] . '</div><div class="small text-muted">Lớp ' . $row['khoi'] . $row['ma_nhom_lop'] . $row['stt'] . '</div>';
         $schedule[$tiet][$thu] = $cell_content;
     }
 }
@@ -80,37 +80,47 @@ while ($row = mysqli_fetch_assoc($result_tkb)) {
 
 <style>
     .table-navy-custom th {
-        background-color: var(--navy-medium) !important;
-        color: white !important;
-        border-bottom: 2px solid var(--navy-dark);
+        background-color: var(--table-header-bg) !important;
+        color: #ffffff !important;
+        border-color: var(--table-header-border) !important;
+        border-bottom: 2px solid var(--table-header-border);
     }
     .tkb-cell {
         height: 80px;
         vertical-align: middle;
     }
-    
+    .tkb-cell:hover {
+        background-color: var(--table-row-hover);
+    }
+    td {
+        border-color: var(--border-color) !important;
+    }
+    .bg-light {
+        background-color: var(--bg-surface-alt) !important;
+        color: var(--text-heading) !important;
+    }
+
     /* Dark mode adjustments */
     [data-bs-theme="dark"] .table-navy-custom th {
-        background-color: #144272 !important;
-        border-bottom-color: #2C74B3 !important;
+        background-color: var(--table-header-bg) !important;
+        border-bottom-color: var(--table-header-border) !important;
     }
     [data-bs-theme="dark"] .bg-light {
-        background-color: #071b33 !important;
-        color: #e2e8f0 !important;
+        background-color: var(--bg-surface-alt) !important;
+        color: var(--text-primary) !important;
     }
     [data-bs-theme="dark"] td {
-        border-color: #144272 !important;
+        border-color: var(--border-color) !important;
     }
     [data-bs-theme="dark"] td .text-navy-dark {
-        color: #60a5fa !important;
+        color: var(--text-accent) !important;
     }
     [data-bs-theme="dark"] td .text-muted {
-        color: #94a3b8 !important;
+        color: var(--text-muted) !important;
     }
-    
-    /* Thêm màu trắng cho tiêu đề trang */
+
     [data-bs-theme="dark"] h4.text-navy-dark {
-        color: #ffffff !important;
+        color: var(--text-heading) !important;
     }
 </style>
 
@@ -128,7 +138,7 @@ while ($row = mysqli_fetch_assoc($result_tkb)) {
     </div>
 
     <!-- Bộ lọc -->
-    <div class="card border-0 shadow-sm mb-4" style="background-color: var(--bs-tertiary-bg);">
+    <div class="card border-0 shadow-sm mb-4 main-card" style="background-color: var(--bg-surface);">
         <div class="card-body p-3">
             <form method="GET" class="d-flex gap-3 align-items-end w-100">
                 <div>
@@ -144,7 +154,7 @@ while ($row = mysqli_fetch_assoc($result_tkb)) {
                 </div>
                 <!-- Nút in nằm sát góc phải -->
                 <div class="ms-auto">
-                    <button type="button" class="btn btn-outline-secondary shadow-sm px-3" id="btnPrintTKB" title="In Thời khóa biểu">
+                    <button type="button" class="btn btn-outline-secondary custom-btn-outline shadow-sm px-3" id="btnPrintTKB" title="In Thời khóa biểu">
                         <i class="fa-solid fa-print"></i>
                     </button>
                 </div>
@@ -153,7 +163,7 @@ while ($row = mysqli_fetch_assoc($result_tkb)) {
     </div>
 
     <!-- Bảng TKB -->
-    <div class="card border-0 shadow-sm overflow-hidden" style="background-color: var(--bs-tertiary-bg);">
+    <div class="card border-0 shadow-sm overflow-hidden main-card" style="background-color: var(--bg-surface);">
         <div class="table-responsive p-3">
             <table class="table table-bordered text-center mb-0">
                 <thead class="table-navy-custom">

@@ -40,7 +40,7 @@ $sql_lop = "
     SELECT ma_mon, khoi, ma_nhom_lop, stt 
     FROM phan_cong_day 
     WHERE ma_nguoi_dung = ? AND ma_nam = ?
-    ORDER BY khoi, stt
+    ORDER BY khoi, ma_nhom_lop, stt
 ";
 $stmt_lop = mysqli_prepare($conn, $sql_lop);
 mysqli_stmt_bind_param($stmt_lop, "ss", $ma_gv, $nam_hoc_hien_tai);

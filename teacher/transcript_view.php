@@ -100,12 +100,12 @@ $ds_pc = []; $ds_nl = [];
 $pcnl_da_nhap = 0; $so_pcnl_t = 0; $so_pcnl_c = 0;
 foreach($list_pcnl as $p) {
     // Chỉ đếm 8 PCNL cốt lõi do Giáo viên nhập
-    if(in_array($p['ma_pcnl'], ['PCNL01', 'PCNL02', 'PCNL03', 'PCNL04', 'PCNL05'])) {
+    if(in_array($p['ma_pcnl'], ['PC01', 'PC02', 'PC03', 'PC04', 'PC05'])) {
         $ds_pc[] = $p;
-    } elseif(in_array($p['ma_pcnl'], ['PCNL06', 'PCNL07', 'PCNL08'])) {
+    } elseif(in_array($p['ma_pcnl'], ['NL01', 'NL02', 'NL03'])) {
         $ds_nl[] = $p;
     } else {
-        continue; // Bỏ qua PCNL09-14 để không bị thiếu điểm ảo
+        continue; // NL04–NL09 là năng lực đặc thù, không tính vào 8 tiêu chí chủ nhiệm nhập
     }
     
     if (!empty($p['muc_dat'])) {

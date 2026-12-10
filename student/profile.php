@@ -115,11 +115,11 @@ $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 if (!$user) die("Lỗi: Không tìm thấy hồ sơ học sinh.");
 
 // Lấy thông tin địa chỉ thường trú
-$sql_dc = "SELECT dc.*, t.ten_tinh_thanh, x.ten_phuong_xa 
+$sql_dc = "SELECT dc.*, t.ten_tinh_thanh, x.ten_xa_phuong 
            FROM dia_chi_chi_tiet dc
            LEFT JOIN tinh_thanh t ON dc.ma_tinh_thanh = t.ma_tinh_thanh
            LEFT JOIN xa_phuong x ON dc.ma_xa_phuong = x.ma_xa_phuong
-           WHERE ma_nguoi_dung = ? AND ma_loai_dia_chi = 'DC01' LIMIT 1";
+           WHERE ma_nguoi_dung = ? AND ma_loai_dia_chi = 'LDC001' LIMIT 1";
 $stmt_dc = mysqli_prepare($conn, $sql_dc);
 mysqli_stmt_bind_param($stmt_dc, "s", $ma_hs);
 mysqli_stmt_execute($stmt_dc);
@@ -211,7 +211,7 @@ foreach ($qt_list as $qt) {
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold text-muted">Quận / Huyện / Xã / Phường</label>
-                        <input type="text" class="form-control readonly-input" value="<?= htmlspecialchars($dia_chi_info['ten_phuong_xa'] ?? '---') ?>" readonly>
+                        <input type="text" class="form-control readonly-input" value="<?= htmlspecialchars($dia_chi_info['ten_xa_phuong'] ?? '---') ?>" readonly>
                     </div>
                     <div class="col-md-12">
                         <label class="form-label small fw-semibold text-muted">Số nhà, Tên đường, Thôn xóm</label>

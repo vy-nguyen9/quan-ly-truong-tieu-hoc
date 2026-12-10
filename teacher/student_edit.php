@@ -26,7 +26,8 @@ if (!mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_check))) {
     die("Lỗi bảo mật: Bạn không có quyền chỉnh sửa hồ sơ học sinh này.");
 }
 
-$msg = ''; $msgType = '';
+$msg = '';
+$msgType = '';
 
 // Lấy danh mục
 $dt_list = mysqli_query($conn, "SELECT * FROM dan_toc");
@@ -44,6 +45,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $so_cccd = trim($_POST['so_cccd'] ?? '');
     $sdt = trim($_POST['sdt'] ?? '');
     $email = trim($_POST['email'] ?? '');
+    if ($so_cccd === '') $so_cccd = null;
+    if ($email === '') $email = null;
     $ma_quoc_tich = !empty($_POST['ma_quoc_tich']) ? $_POST['ma_quoc_tich'] : null;
     $ma_dan_toc = !empty($_POST['ma_dan_toc']) ? $_POST['ma_dan_toc'] : null;
 
@@ -83,31 +86,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt_nd = mysqli_prepare($conn, $sql_nd);
                 mysqli_stmt_bind_param($stmt_nd, "ssssssssss", $ho, $ten, $ngay_sinh, $gioi_tinh, $so_cccd, $sdt, $email, $ma_quoc_tich, $ma_dan_toc, $ma_hs);
             }
-            mysqli_stmt_execute($stmt_nd);
+            if (!mysqli_stmt_execute($stmt_nd)) {
+                throw new Exception(mysqli_stmt_error($stmt_nd));
+            }
 
-            // Update Hoc Sinh
-            $sql_hs_up = "UPDATE hoc_sinh SET ma_diem_truong=? WHERE ma_nguoi_dung=?";
-            $stmt_hs_up = mysqli_prepare($conn, $sql_hs_up);
-            mysqli_stmt_bind_param($stmt_hs_up, "ss", $ma_diem_truong, $ma_hs);
-            mysqli_stmt_execute($stmt_hs_up);
+            if ($ma_diem_truong) {
+                $sql_hs_up = "UPDATE hoc_sinh SET ma_diem_truong=? WHERE ma_nguoi_dung=?";
+                $stmt_hs_up = mysqli_prepare($conn, $sql_hs_up);
+                mysqli_stmt_bind_param($stmt_hs_up, "ss", $ma_diem_truong, $ma_hs);
+                if (!mysqli_stmt_execute($stmt_hs_up)) {
+                    throw new Exception(mysqli_stmt_error($stmt_hs_up));
+                }
+            }
 
             // Update Hoc sinh lop
             $sql_hsl = "UPDATE hoc_sinh_lop SET ngay_vao_lop=? WHERE ma_hoc_sinh=? AND ma_nam=?";
             $stmt_hsl = mysqli_prepare($conn, $sql_hsl);
             mysqli_stmt_bind_param($stmt_hsl, "sss", $ngay_vao_lop, $ma_hs, $nam_hoc_hien_tai);
-            mysqli_stmt_execute($stmt_hsl);
+            if (!mysqli_stmt_execute($stmt_hsl)) {
+                throw new Exception(mysqli_stmt_error($stmt_hsl));
+            }
 
-            // Xóa địa chỉ cũ và Insert mới (DC01 - Thường trú)
-            $sql_del_dc = "DELETE FROM dia_chi_chi_tiet WHERE ma_nguoi_dung = ? AND ma_loai_dia_chi = 'DC01'";
+            // Địa chỉ thường trú: loai_dia_chi.LDC001
+            $sql_del_dc = "DELETE FROM dia_chi_chi_tiet WHERE ma_nguoi_dung = ? AND ma_loai_dia_chi = 'LDC001'";
             $stmt_del_dc = mysqli_prepare($conn, $sql_del_dc);
             mysqli_stmt_bind_param($stmt_del_dc, "s", $ma_hs);
-            mysqli_stmt_execute($stmt_del_dc);
+            if (!mysqli_stmt_execute($stmt_del_dc)) {
+                throw new Exception(mysqli_stmt_error($stmt_del_dc));
+            }
 
             if ($ma_tinh_thanh && $ma_xa_phuong) {
-                $sql_ins_dc = "INSERT INTO dia_chi_chi_tiet (ma_nguoi_dung, ma_loai_dia_chi, ma_tinh_thanh, ma_xa_phuong, so_nha_ten_duong) VALUES (?, 'DC01', ?, ?, ?)";
+                $sql_ins_dc = "INSERT INTO dia_chi_chi_tiet (ma_nguoi_dung, ma_loai_dia_chi, ma_tinh_thanh, ma_xa_phuong, so_nha_ten_duong) VALUES (?, 'LDC001', ?, ?, ?)";
                 $stmt_ins_dc = mysqli_prepare($conn, $sql_ins_dc);
                 mysqli_stmt_bind_param($stmt_ins_dc, "ssss", $ma_hs, $ma_tinh_thanh, $ma_xa_phuong, $so_nha);
-                mysqli_stmt_execute($stmt_ins_dc);
+                if (!mysqli_stmt_execute($stmt_ins_dc)) {
+                    throw new Exception(mysqli_stmt_error($stmt_ins_dc));
+                }
             }
 
             mysqli_commit($conn);
@@ -137,7 +151,7 @@ $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
 if (!$user) die("Lỗi: Không tìm thấy học sinh.");
 
-$sql_dc = "SELECT * FROM dia_chi_chi_tiet WHERE ma_nguoi_dung = ? AND ma_loai_dia_chi = 'DC01' LIMIT 1";
+$sql_dc = "SELECT * FROM dia_chi_chi_tiet WHERE ma_nguoi_dung = ? AND ma_loai_dia_chi = 'LDC001' LIMIT 1";
 $stmt_dc = mysqli_prepare($conn, $sql_dc);
 mysqli_stmt_bind_param($stmt_dc, "s", $ma_hs);
 mysqli_stmt_execute($stmt_dc);
@@ -149,7 +163,7 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
 
 <div class="container-fluid py-4 bg-slate-50">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h4 class="fw-bold text-navy-dark mb-0"><i class="fa-solid fa-user-graduate me-2"></i>Chỉnh sửa hồ sơ: <?= htmlspecialchars($user['ho'] . ' ' . $user['ten']) ?></h4>
+        <h4 class="fw-bold text-navy-dark mb-0">Chỉnh sửa hồ sơ: <?= htmlspecialchars($user['ho'] . ' ' . $user['ten']) ?></h4>
         <a href="students.php" class="btn btn-outline-secondary bg-white fw-bold"><i class="fa-solid fa-arrow-left me-1"></i> Trở về</a>
     </div>
 
@@ -223,7 +237,7 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
                         <label class="form-label small fw-semibold">Email phụ huynh (nếu có)</label>
                         <input type="email" name="email" class="form-control custom-input" value="<?= htmlspecialchars($user['email'] ?? '') ?>">
                     </div>
-                    
+
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold">Tỉnh / Thành phố</label>
                         <select name="ma_tinh_thanh" class="form-select custom-input">
@@ -238,7 +252,7 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
                         <select name="ma_xa_phuong" class="form-select custom-input">
                             <option value="">-- Chọn Xã/Phường --</option>
                             <?php foreach ($xa_list as $x): ?>
-                                <option value="<?= $x['ma_xa_phuong'] ?>" <?= ($dia_chi_info['ma_xa_phuong'] ?? '') == $x['ma_xa_phuong'] ? 'selected' : '' ?>><?= $x['ten_phuong_xa'] ?></option>
+                                <option value="<?= $x['ma_xa_phuong'] ?>" <?= ($dia_chi_info['ma_xa_phuong'] ?? '') == $x['ma_xa_phuong'] ? 'selected' : '' ?>><?= $x['ten_xa_phuong'] ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -281,11 +295,14 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
                 <h6 class="fw-bold text-navy-dark mb-3 border-bottom pb-2 text-start">Ảnh hồ sơ học sinh</h6>
                 <div class="mb-3 d-flex justify-content-center align-items-center">
                     <div class="avatar-preview-box">
-                        <?php if (!empty($user['anh_dai_dien'])): ?>
-                            <img src="<?= $base_url . htmlspecialchars($user['anh_dai_dien']) ?>" alt="Avatar" class="avatar-img" id="avatarPreviewImg">
-                        <?php else: ?>
-                            <div class="avatar-placeholder" id="avatarPreviewImg"><i class="fa-solid fa-user-graduate"></i></div>
-                        <?php endif; ?>
+                        <?php $hasAvatar = !empty($user['anh_dai_dien']); ?>
+                        <img src="<?= $hasAvatar ? $base_url . htmlspecialchars($user['anh_dai_dien']) : '' ?>"
+                            alt="Avatar"
+                            class="avatar-img <?= $hasAvatar ? '' : 'd-none' ?>"
+                            id="avatarPreviewImg">
+                        <div class="avatar-placeholder <?= $hasAvatar ? 'd-none' : '' ?>" id="avatarPlaceholder">
+                            <i class="fa-solid fa-user-graduate"></i>
+                        </div>
                     </div>
                 </div>
                 <div class="text-start">

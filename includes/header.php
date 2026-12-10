@@ -4,8 +4,8 @@ date_default_timezone_set('Asia/Ho_Chi_Minh');
 $script_path = $_SERVER['PHP_SELF'];
 $dirs = explode('/', trim($script_path, '/'));
 // Tìm vị trí của thư mục dự án (ví dụ 'ql_truong_tieuhoc'). Nếu bạn đổi tên thư mục gốc, hãy đổi tên ở đây.
-$base_index = array_search('ql_truong_tieuhoc', $dirs); 
-$depth = count($dirs) - $base_index - 2; 
+$base_index = array_search('ql_truong_tieuhoc', $dirs);
+$depth = count($dirs) - $base_index - 2;
 
 $base_url = '';
 for ($i = 0; $i < $depth; $i++) {
@@ -21,6 +21,12 @@ if ($depth <= 0) $base_url = '../';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        (function() {
+            var savedTheme = localStorage.getItem('eduprimary_theme') || 'light';
+            document.documentElement.setAttribute('data-bs-theme', savedTheme);
+        })();
+    </script>
     <title>Hệ thống Quản lý Trường Tiểu học - EduPrimary</title>
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -36,17 +42,20 @@ if ($depth <= 0) $base_url = '../';
             overflow-y: auto;
             padding: 0;
             border-radius: 12px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            box-shadow: var(--dropdown-shadow);
         }
 
         .notification-item {
             padding: 12px 16px;
-            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+            border-bottom: 1px solid var(--border-color);
             transition: background 0.2s;
+            color: var(--text-primary) !important;
         }
 
         .notification-item:hover {
-            background-color: rgba(44, 116, 179, 0.05);
+            background-color: var(--bg-surface-hover);
         }
 
         .notification-item:last-child {
@@ -54,8 +63,8 @@ if ($depth <= 0) $base_url = '../';
         }
 
         .notification-unread {
-            background-color: rgba(44, 116, 179, 0.05);
-            border-left: 3px solid var(--navy-bright);
+            background-color: var(--unread-bg);
+            border-left: 3px solid var(--unread-border);
         }
 
         /* Custom scrollbar cho dropdown */
@@ -68,108 +77,120 @@ if ($depth <= 0) $base_url = '../';
         }
 
         .notification-dropdown::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
+            background: var(--scrollbar-thumb);
             border-radius: 10px;
         }
 
         .notification-dropdown::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
+            background: var(--scrollbar-thumb-hover);
         }
 
 
-/* ==========================================
-   HEADER - FIX DARK MODE NOTIFICATION
+        /* ==========================================
+   HEADER - THEME NOTIFICATION DROPDOWN
 ========================================== */
 
-/* Nền dropdown */
-html[data-bs-theme="dark"] .notification-dropdown,
-body[data-bs-theme="dark"] .notification-dropdown {
-    background-color: #1e293b !important;
-    border: 1px solid #334155 !important;
-    color: #f1f5f9 !important;
-}
+        html[data-bs-theme="dark"] .notification-dropdown,
+        body[data-bs-theme="dark"] .notification-dropdown {
+            background-color: var(--bg-surface) !important;
+            border: 1px solid var(--border-color) !important;
+            color: var(--text-primary) !important;
+        }
 
-/* Tiêu đề đầu dropdown */
-html[data-bs-theme="dark"] .notification-dropdown .bg-light,
-body[data-bs-theme="dark"] .notification-dropdown .bg-light {
-    background-color: #172b45 !important;
-    border-color: #334155 !important;
-}
+        html[data-bs-theme="dark"] .notification-dropdown .bg-light,
+        body[data-bs-theme="dark"] .notification-dropdown .bg-light {
+            background-color: var(--bg-surface-alt) !important;
+            border-color: var(--border-color) !important;
+        }
 
-/* Chữ Thông báo mới */
-html[data-bs-theme="dark"] .notification-dropdown h6,
-body[data-bs-theme="dark"] .notification-dropdown h6 {
-    color: #f8fafc !important;
-}
+        html[data-bs-theme="dark"] .notification-dropdown h6,
+        body[data-bs-theme="dark"] .notification-dropdown h6 {
+            color: var(--text-heading) !important;
+        }
 
-/* Tiêu đề từng thông báo */
-html[data-bs-theme="dark"] .notification-dropdown .notification-item h6,
-body[data-bs-theme="dark"] .notification-dropdown .notification-item h6 {
-    color: #e2e8f0 !important;
-}
+        html[data-bs-theme="dark"] .notification-dropdown .notification-item h6,
+        body[data-bs-theme="dark"] .notification-dropdown .notification-item h6 {
+            color: var(--text-primary) !important;
+        }
 
-/* Nội dung thông báo */
-html[data-bs-theme="dark"] .notification-dropdown .notification-item p,
-body[data-bs-theme="dark"] .notification-dropdown .notification-item p {
-    color: #cbd5e1 !important;
-}
+        html[data-bs-theme="dark"] .notification-dropdown .notification-item p,
+        body[data-bs-theme="dark"] .notification-dropdown .notification-item p {
+            color: var(--text-secondary) !important;
+        }
 
-/* Thời gian thông báo */
-html[data-bs-theme="dark"] .notification-dropdown .text-muted,
-body[data-bs-theme="dark"] .notification-dropdown .text-muted {
-    color: #94a3b8 !important;
-}
+        html[data-bs-theme="dark"] .notification-dropdown .text-muted,
+        body[data-bs-theme="dark"] .notification-dropdown .text-muted {
+            color: var(--text-muted) !important;
+        }
 
-/* Liên kết thông báo */
-html[data-bs-theme="dark"] .notification-dropdown a.notification-item,
-body[data-bs-theme="dark"] .notification-dropdown a.notification-item {
-    color: #e2e8f0 !important;
-}
+        html[data-bs-theme="dark"] .notification-dropdown a.notification-item,
+        body[data-bs-theme="dark"] .notification-dropdown a.notification-item {
+            color: var(--text-primary) !important;
+        }
 
-/* Thông báo chưa đọc */
-html[data-bs-theme="dark"] .notification-dropdown .notification-unread,
-body[data-bs-theme="dark"] .notification-dropdown .notification-unread {
-    background-color: rgba(56, 189, 248, 0.08) !important;
-    border-left-color: #38bdf8 !important;
-}
+        html[data-bs-theme="dark"] .notification-dropdown .notification-unread,
+        body[data-bs-theme="dark"] .notification-dropdown .notification-unread {
+            background-color: var(--unread-bg) !important;
+            border-left-color: var(--unread-border) !important;
+        }
 
-/* Hover thông báo */
-html[data-bs-theme="dark"] .notification-dropdown .notification-item:hover,
-body[data-bs-theme="dark"] .notification-dropdown .notification-item:hover {
-    background-color: #263b55 !important;
-}
+        html[data-bs-theme="dark"] .notification-dropdown .notification-item:hover,
+        body[data-bs-theme="dark"] .notification-dropdown .notification-item:hover {
+            background-color: var(--bg-surface-hover) !important;
+        }
 
-/* Phần cuối dropdown */
-html[data-bs-theme="dark"] .notification-dropdown .border-top,
-body[data-bs-theme="dark"] .notification-dropdown .border-top {
-    border-color: #334155 !important;
-}
+        html[data-bs-theme="dark"] .notification-dropdown .border-top,
+        body[data-bs-theme="dark"] .notification-dropdown .border-top {
+            border-color: var(--border-color) !important;
+        }
 
-/* Nút xem tất cả thông báo */
-html[data-bs-theme="dark"] .notification-dropdown a:not(.notification-item) {
-    color: #38bdf8 !important;
-}
-
+        html[data-bs-theme="dark"] .notification-dropdown a:not(.notification-item) {
+            color: var(--text-accent) !important;
+        }
     </style>
 </head>
 
 <body>
 
     <?php
-    // --- LẤY DỮ LIỆU THÔNG BÁO TỪ CSDL CHO DROPDOWN (Tối đa 5 thông báo mới nhất) ---
+    // --- LẤY DỮ LIỆU THÔNG BÁO & THÔNG TIN TRƯỜNG CHO HEADER ---
+    $header_ten_truong = 'Hệ thống Quản lý Trường Tiểu học';
+    $header_nam_hoc = date('Y') . '-' . (date('Y') + 1);
+
     if (isset($_SESSION['user_id']) && isset($conn)) {
         $header_user_id = $_SESSION['user_id'];
-        
+
+        // Lấy năm học hiện tại
+        $res_nam = mysqli_query($conn, "SELECT ma_nam FROM nam_hoc WHERE CURDATE() BETWEEN ngay_bat_dau AND ngay_ket_thuc LIMIT 1");
+        if ($res_nam && $row_nam = mysqli_fetch_assoc($res_nam)) {
+            $header_nam_hoc = $row_nam['ma_nam'];
+        }
+
         $header_truong = '';
-        $role_check = strtoupper($_SESSION['role']);
-        
+        $role_check = strtoupper($_SESSION['role'] ?? '');
+
         if (in_array($role_check, ['GV', 'BGH', 'NV'])) {
-            $sql_htr = "SELECT ma_truong FROM can_bo WHERE ma_nguoi_dung = ?";
+            $sql_htr = "SELECT cb.ma_truong, t.ten_truong FROM can_bo cb LEFT JOIN truong t ON cb.ma_truong = t.ma_truong WHERE cb.ma_nguoi_dung = ?";
             $stmt_htr = mysqli_prepare($conn, $sql_htr);
             mysqli_stmt_bind_param($stmt_htr, "s", $header_user_id);
             mysqli_stmt_execute($stmt_htr);
             $res_htr = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_htr));
-            if ($res_htr) $header_truong = $res_htr['ma_truong'];
+            if ($res_htr) {
+                $header_truong = $res_htr['ma_truong'];
+                if (!empty($res_htr['ten_truong'])) $header_ten_truong = $res_htr['ten_truong'];
+            }
+            mysqli_stmt_close($stmt_htr);
+        } elseif ($role_check === 'HS') {
+            $sql_htr = "SELECT dt.ma_truong, t.ten_truong FROM hoc_sinh hs JOIN diem_truong dt ON hs.ma_diem_truong = dt.ma_diem_truong LEFT JOIN truong t ON dt.ma_truong = t.ma_truong WHERE hs.ma_nguoi_dung = ?";
+            $stmt_htr = mysqli_prepare($conn, $sql_htr);
+            mysqli_stmt_bind_param($stmt_htr, "s", $header_user_id);
+            mysqli_stmt_execute($stmt_htr);
+            $res_htr = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_htr));
+            if ($res_htr) {
+                $header_truong = $res_htr['ma_truong'];
+                if (!empty($res_htr['ten_truong'])) $header_ten_truong = $res_htr['ten_truong'];
+            }
+            mysqli_stmt_close($stmt_htr);
         } elseif ($role_check === 'HS') {
             $sql_htr = "SELECT dt.ma_truong FROM hoc_sinh hs JOIN diem_truong dt ON hs.ma_diem_truong = dt.ma_diem_truong WHERE hs.ma_nguoi_dung = ?";
             $stmt_htr = mysqli_prepare($conn, $sql_htr);
@@ -185,11 +206,17 @@ html[data-bs-theme="dark"] .notification-dropdown a:not(.notification-item) {
             FROM thong_bao tb
             LEFT JOIN nhan_thong_bao ntb ON tb.ma_thong_bao = ntb.ma_thong_bao AND ntb.ma_nguoi_nhan = ?
             WHERE (ntb.ma_nguoi_nhan = ?) 
-               OR (tb.ma_truong = ? AND tb.ma_doi_tuong IN ('all', ?))
+               OR (tb.ma_truong = ? AND tb.ma_doi_tuong IN ('DTG004', ?))
             ORDER BY tb.ngay_gui DESC LIMIT 5
         ";
-        
-        $doi_tuong_param = strtolower($role_check);
+
+        if ($role_check === 'HS') {
+            $doi_tuong_param = 'DTG003';
+        } elseif (in_array($role_check, ['ADHT', 'ADT'], true)) {
+            $doi_tuong_param = 'DTG001';
+        } else {
+            $doi_tuong_param = 'DTG002';
+        }
         $stmt_header_noti = mysqli_prepare($conn, $sql_header_noti);
         mysqli_stmt_bind_param($stmt_header_noti, "ssss", $header_user_id, $header_user_id, $header_truong, $doi_tuong_param);
         mysqli_stmt_execute($stmt_header_noti);
@@ -199,7 +226,7 @@ html[data-bs-theme="dark"] .notification-dropdown a:not(.notification-item) {
             SELECT COUNT(*) AS total_unread
             FROM thong_bao tb
             LEFT JOIN nhan_thong_bao ntb ON tb.ma_thong_bao = ntb.ma_thong_bao AND ntb.ma_nguoi_nhan = ?
-            WHERE ((ntb.ma_nguoi_nhan = ?) OR (tb.ma_truong = ? AND tb.ma_doi_tuong IN ('all', ?)))
+            WHERE ((ntb.ma_nguoi_nhan = ?) OR (tb.ma_truong = ? AND tb.ma_doi_tuong IN ('DTG004', ?)))
               AND (ntb.da_doc IS NULL OR ntb.da_doc = 0)
         ";
         $stmt_count = mysqli_prepare($conn, $sql_count_unread);
@@ -208,7 +235,8 @@ html[data-bs-theme="dark"] .notification-dropdown a:not(.notification-item) {
         $unread_total = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_count))['total_unread'];
 
         if (!function_exists('time_elapsed_string_header')) {
-            function time_elapsed_string_header($datetime) {
+            function time_elapsed_string_header($datetime)
+            {
                 $now = new DateTime;
                 $ago = new DateTime($datetime);
                 $diff = $now->diff($ago);
@@ -241,15 +269,16 @@ html[data-bs-theme="dark"] .notification-dropdown a:not(.notification-item) {
             <header class="navbar navbar-expand-lg border-bottom px-4 shadow-sm bg-body-tertiary" style="height: 70px;">
                 <div class="d-flex w-100 align-items-center justify-content-between">
 
-                    <!-- Nút menu mobile & Tìm kiếm -->
-                    <div class="d-flex align-items-center gap-3">
-                        <!-- <button class="btn btn-light d-lg-none border-0 bg-transparent text-secondary" id="sidebarToggle">
+                    <!-- Thông tin trường bên trái Header -->
+                    <div class="d-flex align-items-center gap-3 overflow-hidden">
+                        <!-- Nút mở sidebar trên Mobile -->
+                        <button class="btn btn-light d-lg-none border-0 bg-transparent text-secondary p-1" id="mobileSidebarToggle" type="button">
                             <i class="fa-solid fa-bars fs-5"></i>
                         </button>
-                        <form class="d-none d-sm-block position-relative" style="width: 320px;">
-                            <i class="fa-solid fa-magnifying-glass position-absolute text-muted" style="top: 50%; left: 15px; transform: translateY(-50%);"></i>
-                            <input type="text" class="form-control rounded-pill ps-5 border-0 shadow-none search-box-header" style="background-color: var(--bs-body-bg);" placeholder="Tìm kiếm học sinh, giáo viên, lớp...">
-                        </form> -->
+
+                        <span class="fw-bold text-navy-dark text-truncate" style="font-size: 1.25rem; letter-spacing: -0.01em;" title="<?= htmlspecialchars($header_ten_truong) ?>">
+                            <?= htmlspecialchars($header_ten_truong) ?>
+                        </span>
                     </div>
 
                     <!-- Công cụ bên phải -->
@@ -277,10 +306,10 @@ html[data-bs-theme="dark"] .notification-dropdown a:not(.notification-item) {
                                 </div>
 
                                 <div>
-                                    <?php if(empty($header_notifications)): ?>
+                                    <?php if (empty($header_notifications)): ?>
                                         <div class="p-4 text-center text-muted small">Chưa có thông báo nào.</div>
                                     <?php else: ?>
-                                        <?php foreach($header_notifications as $hn): 
+                                        <?php foreach ($header_notifications as $hn):
                                             $is_unread = ($hn['da_doc'] == 0);
                                             $icon_class = "fa-bullhorn";
                                             $icon_color = "bg-primary";
@@ -295,7 +324,7 @@ html[data-bs-theme="dark"] .notification-dropdown a:not(.notification-item) {
                                             <a href="<?= $base_url ?>teacher/notifications.php" class="text-decoration-none text-dark d-block notification-item <?= $is_unread ? 'notification-unread' : '' ?>">
                                                 <div class="d-flex gap-3">
                                                     <div class="flex-shrink-0 mt-1">
-                                                        <div class="rounded-circle <?= $is_unread ? $icon_color.' bg-opacity-10 text-'.str_replace('bg-','', $icon_color) : 'bg-secondary bg-opacity-10 text-secondary' ?> d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                                        <div class="rounded-circle <?= $is_unread ? $icon_color . ' bg-opacity-10 text-' . str_replace('bg-', '', $icon_color) : 'bg-secondary bg-opacity-10 text-secondary' ?> d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
                                                             <i class="fa-solid <?= $icon_class ?> small"></i>
                                                         </div>
                                                     </div>
@@ -324,7 +353,7 @@ html[data-bs-theme="dark"] .notification-dropdown a:not(.notification-item) {
                                 <?php if (!empty($_SESSION['user_avatar'])): ?>
                                     <img src="<?= $base_url . htmlspecialchars($_SESSION['user_avatar']) ?>" class="rounded-3 border shadow-sm" width="40" height="40" alt="Avatar" style="object-fit: cover;">
                                 <?php else: ?>
-                                    <img src="https://ui-avatars.com/api/?name=<?php echo urlencode($_SESSION['user_name'] ?? 'User'); ?>&background=2C74B3&color=fff" class="rounded-3 shadow-sm" width="40" height="40" alt="Avatar">
+                                    <img src="https://ui-avatars.com/api/?name=<?php echo urlencode($_SESSION['user_name'] ?? 'User'); ?>&background=1D356D&color=fff" class="rounded-3 shadow-sm" width="40" height="40" alt="Avatar">
                                 <?php endif; ?>
                                 <div class="d-none d-md-block lh-1 text-start">
                                     <strong class="d-block text-body-emphasis mb-1"><?php echo htmlspecialchars($_SESSION['user_name'] ?? 'Tên Người Dùng'); ?></strong>
@@ -333,11 +362,21 @@ html[data-bs-theme="dark"] .notification-dropdown a:not(.notification-item) {
                                         $role_label = 'Người dùng';
                                         if (isset($_SESSION['role'])) {
                                             switch (strtoupper($_SESSION['role'])) {
-                                                case 'BGH': $role_label = 'Ban giám hiệu'; break;
-                                                case 'GV': $role_label = 'Giáo viên'; break;
-                                                case 'HS': $role_label = 'Học sinh'; break;
-                                                case 'NV': $role_label = 'Nhân viên'; break;
-                                                case 'PH': $role_label = 'Phụ huynh'; break;
+                                                case 'BGH':
+                                                    $role_label = 'Ban giám hiệu';
+                                                    break;
+                                                case 'GV':
+                                                    $role_label = 'Giáo viên';
+                                                    break;
+                                                case 'HS':
+                                                    $role_label = 'Học sinh';
+                                                    break;
+                                                case 'NV':
+                                                    $role_label = 'Nhân viên';
+                                                    break;
+                                                case 'PH':
+                                                    $role_label = 'Phụ huynh';
+                                                    break;
                                             }
                                         }
                                         echo $role_label;
@@ -346,14 +385,16 @@ html[data-bs-theme="dark"] .notification-dropdown a:not(.notification-item) {
                                 </div>
                             </div>
                             <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-2">
-                                <?php 
-                                    $profile_link = "teacher/profile.php";
-                                    if (isset($_SESSION['role']) && strtoupper($_SESSION['role']) === 'HS') {
-                                        $profile_link = "student/profile.php";
-                                    }
+                                <?php
+                                $profile_link = "teacher/profile.php";
+                                if (isset($_SESSION['role']) && strtoupper($_SESSION['role']) === 'HS') {
+                                    $profile_link = "student/profile.php";
+                                }
                                 ?>
                                 <li><a class="dropdown-item py-2" href="<?= $base_url . $profile_link ?>"><i class="fa-regular fa-id-badge me-2 text-muted"></i>Thông tin cá nhân</a></li>
-                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <hr class="dropdown-divider">
+                                </li>
                                 <li><a class="dropdown-item py-2 text-danger" href="<?= $base_url ?>auth/logout.php"><i class="fa-solid fa-power-off me-2"></i>Đăng xuất</a></li>
                             </ul>
                         </div>

@@ -1,89 +1,101 @@
 /* Định dạng cơ bản cho Bảng */
 .custom-sys-table {
     margin-bottom: 0;
+    border-collapse: collapse;
+    border: 1px solid var(--border-strong);
 }
-.custom-sys-table th, 
+
+.custom-sys-table th,
 .custom-sys-table td {
-    vertical-align: middle !important; /* Luôn canh giữa theo chiều dọc */
+    vertical-align: middle !important;
     padding: 12px;
 }
 
 /* 1. Phần Tiêu đề Bảng (Thead) */
 .custom-sys-table .table-navy-custom th {
-    background-color: var(--navy-medium) !important; /* Xanh Navy nhạt hơn chút (#205295) */
-    color: white !important;
-    border-color: var(--navy-deep) !important; /* Viền giữa các ô tiêu đề */
+    background-color: var(--table-header-bg) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
     font-size: 0.85rem;
     font-weight: bold;
     text-transform: uppercase;
+    text-align: center !important; /* Canh giữa tiêu đề bảng */
 }
 
 /* 2. Phần Nội dung Bảng (Tbody) */
 .custom-sys-table tbody td {
-    border-bottom: 1px solid #e2e8f0; /* Viền dưới nhẹ nhàng */
+    background-color: transparent;
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong) !important; /* Viền lưới mờ nhẹ đủ 4 cạnh */
 }
+
 /* Hiệu ứng Hover dòng */
 .custom-sys-table tbody tr:hover td {
-    background-color: rgba(44, 116, 179, 0.05); /* Tương đương #f8fafc nhạt */
+    background-color: var(--table-row-hover);
 }
 
 /* Màu sắc chữ chuẩn cho Nội dung */
-.custom-sys-table .text-navy-dark { color: var(--navy-dark) !important; }
-.custom-sys-table .text-muted { color: #64748b !important; }
+.custom-sys-table .text-navy-dark { color: var(--text-heading) !important; }
+.custom-sys-table .text-muted { color: var(--text-muted) !important; }
 
 /* ---------------------------------------------------
    DARK MODE CHO BẢNG
 --------------------------------------------------- */
+[data-bs-theme="dark"] .custom-sys-table {
+    border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
 [data-bs-theme="dark"] .custom-sys-table .table-navy-custom th {
-    background-color: #144272 !important; 
-    border-color: #0A2647 !important;
+    background-color: var(--table-header-bg) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
 }
 
 [data-bs-theme="dark"] .custom-sys-table tbody td {
-    background-color: transparent !important; /* Để nhận màu nền của thẻ bọc ngoài (Card) */
-    color: #f8fafc !important;
-    border-bottom-color: #1e293b !important;
+    background-color: transparent !important;
+    color: var(--text-primary) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
 }
-[data-bs-theme="dark"] .custom-sys-table tbody tr:hover td {
-    background-color: rgba(56, 189, 248, 0.1) !important;
-}
-[data-bs-theme="dark"] .custom-sys-table .text-navy-dark { color: #38bdf8 !important; }
-[data-bs-theme="dark"] .custom-sys-table .text-muted { color: #94a3b8 !important; }
 
 /* =========================================
    THIẾT KẾ NÚT BẤM (BUTTON) CHUẨN CỦA HỆ THỐNG
 ========================================= */
 
-/* 1. Nút Navy Chính (Action chính) */
-.btn-navy-bright, 
-.btn-navy-bright i {
-    background-color: var(--navy-bright) !important;
-    border-color: var(--navy-bright) !important;
-    color: #ffffff !important; /* Bắt buộc chữ trắng */
+/* 1. Nút Chính (Brand Gradient) */
+.btn-navy-bright {
+    background: var(--brand-gradient) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
 }
-.btn-navy-bright:hover {
-    background-color: var(--navy-medium) !important;
-    border-color: var(--navy-medium) !important;
+.btn-navy-bright i {
+    background: transparent !important;
+    color: #ffffff !important;
+}
+.btn-navy-bright:hover:not(:disabled) {
+    background: var(--brand-gradient-hover) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
 }
 
 /* 2. Nút Outline (Chức năng phụ như Export, Back) */
 .custom-btn-outline {
-    background-color: #ffffff;
-    color: #475569;
-    border-color: #cbd5e1;
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border-color: var(--border-strong);
 }
 .custom-btn-outline:hover {
-    background-color: #f1f5f9;
-    color: #1e293b;
+    background-color: var(--bg-surface-hover);
+    color: var(--text-heading);
+    border-color: var(--secondary);
 }
 
 /* Outline Dark Mode */
 [data-bs-theme="dark"] .custom-btn-outline {
     background-color: transparent !important;
-    color: #e2e8f0 !important;
-    border-color: #334155 !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-strong) !important;
 }
 [data-bs-theme="dark"] .custom-btn-outline:hover {
-    background-color: #1e293b !important;
+    background-color: var(--bg-surface-hover) !important;
     color: #ffffff !important;
+    border-color: var(--accent) !important;
 }

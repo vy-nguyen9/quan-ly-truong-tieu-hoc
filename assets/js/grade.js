@@ -17,12 +17,11 @@ document.addEventListener("DOMContentLoaded", function() {
     let dsHocSinh = [];
     let hinhThucMonHienTai = '';
 
-    // Map mã PC/NL thực tế trong CSDL
-    // Phẩm chất: PC1 -> PCNL01, ..., PC5 -> PCNL05
-    // Năng lực: NL1 -> PCNL06, NL2 -> PCNL07, NL3 -> PCNL08
+    // Mã trong bảng pham_chat_nang_luc: phẩm chất PC01–PC05, năng lực chung NL01–NL03
     const mapPcnlCode = (type, index) => {
-        if (type === 'quality') return `PCNL0${index}`;
-        if (type === 'ability') return `PCNL0${index + 5}`;
+        const so = String(index).padStart(2, '0');
+        if (type === 'quality') return `PC${so}`;
+        if (type === 'ability') return `NL${so}`;
         return '';
     };
 

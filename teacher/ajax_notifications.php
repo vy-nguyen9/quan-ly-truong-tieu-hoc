@@ -44,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             SELECT tb.ma_thong_bao 
             FROM thong_bao tb
             LEFT JOIN nhan_thong_bao ntb ON tb.ma_thong_bao = ntb.ma_thong_bao AND ntb.ma_nguoi_nhan = ?
-            WHERE ((ntb.ma_nguoi_nhan = ? AND ntb.da_doc = 0) OR (tb.ma_truong = ? AND tb.ma_doi_tuong IN ('all', 'gv')))
+            WHERE ((ntb.ma_nguoi_nhan = ? AND ntb.da_doc = 0) OR (tb.ma_truong = ? AND tb.ma_doi_tuong IN ('DTG004', 'DTG002')))
               AND (ntb.da_doc IS NULL OR ntb.da_doc = 0)
         ";
         

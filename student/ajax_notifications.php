@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             INSERT IGNORE INTO nhan_thong_bao (ma_thong_bao, ma_nguoi_nhan, da_doc)
             SELECT ma_thong_bao, ?, 1 
             FROM thong_bao 
-            WHERE ma_truong = ? AND ma_doi_tuong IN ('all', 'hs')
+            WHERE ma_truong = ? AND ma_doi_tuong IN ('DTG004', 'DTG003')
         ";
         $stmt_ins = mysqli_prepare($conn, $sql_insert_all);
         mysqli_stmt_bind_param($stmt_ins, "ss", $ma_hs, $ma_truong);

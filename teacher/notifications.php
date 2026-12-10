@@ -34,7 +34,7 @@ $sql_noti = "
     LEFT JOIN vai_tro vt ON nd.ma_vai_tro = vt.ma_vai_tro
     LEFT JOIN nhan_thong_bao ntb ON tb.ma_thong_bao = ntb.ma_thong_bao AND ntb.ma_nguoi_nhan = ?
     WHERE (ntb.ma_nguoi_nhan = ?) 
-       OR (tb.ma_truong = ? AND tb.ma_doi_tuong IN ('all', 'gv'))
+       OR (tb.ma_truong = ? AND tb.ma_doi_tuong IN ('DTG004', 'DTG002'))
     ORDER BY tb.ngay_gui DESC
 ";
 $stmt_noti = mysqli_prepare($conn, $sql_noti);

@@ -32,7 +32,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 uniqueClasses.add(classValue);
                 const option = document.createElement('option');
                 option.value = classValue;
-                option.textContent = `Lớp ${lop.khoi}/${lop.stt}`;
+                option.textContent = `Lớp ${lop.khoi}${lop.ma_nhom_lop}${lop.stt}`;
                 selectLop.appendChild(option);
             }
         });

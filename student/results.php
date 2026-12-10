@@ -80,11 +80,8 @@ $pc_data = []; $nl_data = [];
 foreach($res_pcnl as $row) {
     $id = $row['ma_pcnl'];
     
-    // TÁCH MÃ PCNL: 5 mã đầu là Phẩm chất, 3 mã sau (06, 07, 08) là Năng lực cốt lõi
-    $is_pc = false;
-    if (strpos($id, 'PCNL01') !== false || strpos($id, 'PCNL02') !== false || strpos($id, 'PCNL03') !== false || strpos($id, 'PCNL04') !== false || strpos($id, 'PCNL05') !== false) {
-        $is_pc = true;
-    }
+    // Phẩm chất PC01–PC05, năng lực chung NL01–NL03 trong bảng pham_chat_nang_luc
+    $is_pc = in_array($id, ['PC01', 'PC02', 'PC03', 'PC04', 'PC05'], true);
     
     $hk = $row['hoc_ky'];
 
@@ -95,8 +92,7 @@ foreach($res_pcnl as $row) {
             if ($hk === 'HK2') $pc_data[$id][$hk]['nhan_xet'] = $row['nhan_xet'] ?? '';
         }
     } else {
-        // Năng lực chung (PCNL06, 07, 08)
-        if (in_array($id, ['PCNL06', 'PCNL07', 'PCNL08'])) {
+        if (in_array($id, ['NL01', 'NL02', 'NL03'], true)) {
             if(!isset($nl_data[$id])) $nl_data[$id] = ['ten' => $row['ten_pcnl'], 'HK1' => ['muc_dat' => ''], 'HK2' => ['muc_dat' => '', 'nhan_xet' => '']];
             if($hk) {
                 $nl_data[$id][$hk]['muc_dat'] = $row['muc_dat'] ?? '';

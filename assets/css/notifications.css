@@ -1,16 +1,17 @@
 /* Tùy chỉnh Tabs */
 .custom-pills .nav-link {
-    color: #64748b;
+    color: var(--text-secondary);
     border-radius: 8px;
     padding: 8px 20px;
     transition: all 0.3s ease;
 }
 .custom-pills .nav-link:hover {
-    background-color: #f1f5f9;
+    background-color: var(--bg-surface-hover);
+    color: var(--text-heading);
 }
 .custom-pills .nav-link.active {
-    background-color: var(--navy-dark);
-    color: white;
+    background: var(--brand-gradient);
+    color: #ffffff;
 }
 
 /* Các Item thông báo */
@@ -18,11 +19,17 @@
     transition: background-color 0.3s ease;
 }
 .noti-item:hover {
-    background-color: #f8fafc;
+    background-color: var(--bg-surface-hover);
     cursor: pointer;
 }
+.noti-item.unread {
+    background-color: var(--unread-bg) !important;
+}
+.noti-item.unread > .bg-primary {
+    background: var(--brand-gradient) !important;
+}
 .noti-item.unread:hover {
-    background-color: rgba(44, 116, 179, 0.15) !important;
+    background-color: rgba(134, 57, 110, 0.14) !important;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -32,51 +39,52 @@
     background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
+    background: var(--scrollbar-thumb);
     border-radius: 10px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8;
+    background: var(--scrollbar-thumb-hover);
 }
 
 /* ---------------------------------------------------
    DARK MODE
 --------------------------------------------------- */
-[data-bs-theme="dark"] .bg-slate-50 { background-color: var(--bg-light) !important; }
-[data-bs-theme="dark"] h4.text-navy-dark { color: #ffffff !important; }
-[data-bs-theme="dark"] .text-navy-dark { color: #60a5fa !important; }
-[data-bs-theme="dark"] .text-body { color: #e2e8f0 !important; }
+[data-bs-theme="dark"] .bg-slate-50 { background-color: var(--bg-page) !important; }
+[data-bs-theme="dark"] h4.text-navy-dark { color: var(--text-heading) !important; }
+[data-bs-theme="dark"] .text-navy-dark { color: var(--text-heading) !important; }
+[data-bs-theme="dark"] .text-body { color: var(--text-primary) !important; }
 
 [data-bs-theme="dark"] .main-card {
-    background-color: var(--bs-tertiary-bg) !important;
-    border: 1px solid var(--bs-border-color) !important;
+    background-color: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
 }
 
 [data-bs-theme="dark"] .main-card .card-header {
-    background-color: #071b33 !important;
-    border-bottom-color: var(--bs-border-color) !important;
+    background-color: var(--bg-surface-alt) !important;
+    border-bottom-color: var(--border-color) !important;
 }
 
-[data-bs-theme="dark"] .custom-pills .nav-link { color: #94a3b8; }
-[data-bs-theme="dark"] .custom-pills .nav-link:hover { background-color: #144272; color: #ffffff; }
+[data-bs-theme="dark"] .custom-pills .nav-link { color: var(--text-secondary); }
+[data-bs-theme="dark"] .custom-pills .nav-link:hover { background-color: var(--bg-surface-hover); color: #ffffff; }
 [data-bs-theme="dark"] .custom-pills .nav-link.active {
-    background-color: #2C74B3;
-    color: white;
+    background: var(--brand-gradient);
+    color: #ffffff;
 }
 
 [data-bs-theme="dark"] .noti-item {
-    border-bottom-color: var(--bs-border-color) !important;
+    border-bottom-color: var(--border-color) !important;
 }
 [data-bs-theme="dark"] .noti-item:hover {
-    background-color: #0f172a !important;
+    background-color: var(--bg-surface-hover) !important;
 }
 [data-bs-theme="dark"] .noti-item.unread {
-    background-color: rgba(44, 116, 179, 0.2) !important;
+    background-color: var(--unread-bg) !important;
 }
 [data-bs-theme="dark"] .noti-item.unread:hover {
-    background-color: rgba(44, 116, 179, 0.3) !important;
+    background-color: rgba(194, 62, 115, 0.22) !important;
 }
 
 [data-bs-theme="dark"] .noti-icon.bg-secondary {
-    background-color: #334155 !important;
+    background-color: var(--bg-surface-alt) !important;
+    color: var(--text-secondary) !important;
 }

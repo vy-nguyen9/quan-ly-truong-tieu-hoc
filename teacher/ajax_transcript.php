@@ -191,7 +191,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $so_pcnl_c = 0; $so_pcnl_t = 0; $tong_pcnl = 0;
                 foreach($diem_pcnl as $dp) {
-                    if (in_array($dp['ma_pcnl'], ['PCNL01','PCNL02','PCNL03','PCNL04','PCNL05','PCNL06','PCNL07','PCNL08'])) {
+                    if (in_array($dp['ma_pcnl'], ['PC01','PC02','PC03','PC04','PC05','NL01','NL02','NL03'])) {
                         // FIX: Yêu cầu PCNL phải có ĐỦ cả Mức đạt VÀ Nhận xét mới tính là đã nhập
                         if (!empty($dp['muc_dat']) && trim($dp['nhan_xet']) !== '') {
                             $tong_pcnl++;
@@ -243,7 +243,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
 
-                $ma_hb = "HB_" . $ma_hs . "_" . str_replace('-', '', $namHoc); 
+                $nam_gon = str_replace('-', '', $namHoc);
+                $ma_hb = "HB_" . $ma_hs . "_" . $nam_gon;
+                if (strlen($ma_hb) > 20) {
+                    $ma_hb = substr('HB' . substr(hash('crc32b', $ma_hs . '|' . $namHoc), 0, 8) . $nam_gon, 0, 20);
+                } 
                 
                 $sql_up_hb = "
                     INSERT INTO hoc_ba (ma_hoc_ba, ma_hoc_sinh, ma_nam, khoi, ma_nhom_lop, stt, danh_hieu, duoc_len_lop, da_chot, ngay_chot, ma_truong)
@@ -256,7 +260,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ";
                 $stmt_up_hb = mysqli_prepare($conn, $sql_up_hb);
                 mysqli_stmt_bind_param($stmt_up_hb, "sssssssss", $ma_hb, $ma_hs, $namHoc, $khoi, $ma_nhom_lop, $stt, $danh_hieu, $len_lop, $ma_truong);
-                mysqli_stmt_execute($stmt_up_hb);
+                if (!mysqli_stmt_execute($stmt_up_hb)) {
+                    throw new Exception(mysqli_stmt_error($stmt_up_hb));
+                }
             }
             mysqli_commit($conn);
             echo json_encode(['status' => 'success', 'message' => 'Đã thực hiện Ký chốt thành công!']);

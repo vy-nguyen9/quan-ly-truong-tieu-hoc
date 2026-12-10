@@ -43,9 +43,13 @@ document.addEventListener("DOMContentLoaded", function() {
     function updateThemeIcon(theme) {
         if (!themeIcon) return;
         if (theme === 'dark') {
-            themeIcon.classList.replace('fa-moon', 'fa-sun');
+            themeIcon.classList.remove('fa-moon', 'text-secondary');
+            themeIcon.classList.add('fa-sun', 'text-warning');
+            if (darkModeToggle) darkModeToggle.setAttribute('title', 'Chuyển sang chế độ sáng');
         } else {
-            themeIcon.classList.replace('fa-sun', 'fa-moon');
+            themeIcon.classList.remove('fa-sun', 'text-warning');
+            themeIcon.classList.add('fa-moon', 'text-secondary');
+            if (darkModeToggle) darkModeToggle.setAttribute('title', 'Chuyển sang chế độ tối');
         }
     }
 });

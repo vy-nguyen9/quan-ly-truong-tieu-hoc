@@ -36,8 +36,8 @@ body {
     gap: 10px;
 }
 
-.btn-print { background: #0d6efd; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold;}
-.btn-close { background: #6c757d; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold;}
+.btn-print { background: linear-gradient(110deg, #1D356D, #52366F, #86396E, #C23E73); color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold;}
+.btn-close { background: #64748b; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold;}
 
 /* Khung trang giấy A4 hiển thị trên màn hình */
 .a4-page {
@@ -59,7 +59,7 @@ body {
 }
 .header { text-align: center; font-weight: bold; margin-top: 20px;}
 .title-container { text-align: center; margin-top: 100px; margin-bottom: 100px;}
-.title-container h1 { font-size: 40pt; font-weight: bold; color: #0d6efd; letter-spacing: 2px;}
+.title-container h1 { font-size: 40pt; font-weight: bold; color: #1D356D; letter-spacing: 2px;}
 .student-info { margin-left: auto; margin-right: auto; width: 75%; line-height: 2;}
 .fs-large { font-size: 14pt;}
 
@@ -144,5 +144,5 @@ body {
     .data-table tr { page-break-inside: avoid; page-break-after: auto; }
     
     /* Bắt trình duyệt in màu chữ xanh ở trang bìa nếu cần thiết */
-    .title-container h1 { color: #0d6efd !important; -webkit-print-color-adjust: exact; print-color-adjust: exact;}
+    .title-container h1 { color: #1D356D !important; -webkit-print-color-adjust: exact; print-color-adjust: exact;}
 }

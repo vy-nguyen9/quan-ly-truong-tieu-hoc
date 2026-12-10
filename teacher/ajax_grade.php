@@ -87,20 +87,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     
                     if ($pageType === 'quality') {
                         for($i=1; $i<=5; $i++) {
-                            $code = 'PCNL0' . $i;
+                            $code = sprintf('PC%02d', $i);
                             $hs["gk_{$code}"] = $d[$code]['muc_dat_giua_ky'] ?? '';
                             $hs["ck_{$code}"] = $d[$code]['muc_dat_cuoi_ky'] ?? '';
                         }
-                        $hs["nx_gk"] = $d['PCNL01']['nhan_xet_giua_ky'] ?? '';
-                        $hs["nx_ck"] = $d['PCNL01']['nhan_xet_cuoi_ky'] ?? '';
+                        $hs["nx_gk"] = $d['PC01']['nhan_xet_giua_ky'] ?? '';
+                        $hs["nx_ck"] = $d['PC01']['nhan_xet_cuoi_ky'] ?? '';
                     } else {
                         for($i=1; $i<=3; $i++) {
-                            $code = 'PCNL0' . ($i+5);
+                            $code = sprintf('NL%02d', $i);
                             $hs["gk_{$code}"] = $d[$code]['muc_dat_giua_ky'] ?? '';
                             $hs["ck_{$code}"] = $d[$code]['muc_dat_cuoi_ky'] ?? '';
                         }
-                        $hs["nx_gk"] = $d['PCNL06']['nhan_xet_giua_ky'] ?? '';
-                        $hs["nx_ck"] = $d['PCNL06']['nhan_xet_cuoi_ky'] ?? '';
+                        $hs["nx_gk"] = $d['NL01']['nhan_xet_giua_ky'] ?? '';
+                        $hs["nx_ck"] = $d['NL01']['nhan_xet_cuoi_ky'] ?? '';
                     }
                 }
             }
@@ -194,7 +194,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ";
                     $stmt_up = mysqli_prepare($conn, $sql_update);
                     mysqli_stmt_bind_param($stmt_up, "sssssssss", $ma_hs, $maMon, $hocKy, $namHoc, $muc_dat_gk, $nx_gk, $muc_dat_ck, $diem_ck, $nx_ck);
-                    mysqli_stmt_execute($stmt_up);
+                    if (!mysqli_stmt_execute($stmt_up)) {
+                        throw new Exception(mysqli_stmt_error($stmt_up));
+                    }
                     $so_dong_thanh_cong++;
                 } 
                 // --- PHẨM CHẤT / NĂNG LỰC ---
@@ -207,14 +209,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $nx_ck = trim($row['nx_ck'] ?? '');
                     
                     for ($i = 1; $i <= $colCount; $i++) {
-                        $code = ($pageType === 'quality') ? 'PCNL0'.$i : 'PCNL0'.($i+5);
+                        $code = ($pageType === 'quality') ? sprintf('PC%02d', $i) : sprintf('NL%02d', $i);
                         
                         $val_gk = strtoupper(trim($row["gk_{$code}"] ?? ''));
-                        if ($action === 'import_excel') $val_gk = strtoupper(trim($row[($pageType==='quality'?'GK_PC':'GK_NL').$i] ?? ''));
+                        if ($val_gk === '' && isset($row[($pageType==='quality'?'GK_PC':'GK_NL').$i])) {
+                            $val_gk = strtoupper(trim($row[($pageType==='quality'?'GK_PC':'GK_NL').$i]));
+                        }
                         if ($val_gk === '1') $val_gk = 'T'; elseif ($val_gk === '2' || $val_gk === 'D') $val_gk = 'Đ'; elseif ($val_gk === '3') $val_gk = 'C';
 
                         $val_ck = strtoupper(trim($row["ck_{$code}"] ?? ''));
-                        if ($action === 'import_excel') $val_ck = strtoupper(trim($row[($pageType==='quality'?'CK_PC':'CK_NL').$i] ?? ''));
+                        if ($val_ck === '' && isset($row[($pageType==='quality'?'CK_PC':'CK_NL').$i])) {
+                            $val_ck = strtoupper(trim($row[($pageType==='quality'?'CK_PC':'CK_NL').$i]));
+                        }
                         if ($val_ck === '1') $val_ck = 'T'; elseif ($val_ck === '2' || $val_ck === 'D') $val_ck = 'Đ'; elseif ($val_ck === '3') $val_ck = 'C';
                         
                         if (($val_gk !== '' && !in_array($val_gk, $valid_letters)) || ($val_ck !== '' && !in_array($val_ck, $valid_letters))) {
@@ -225,14 +231,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     if (!$has_error) {
                         for ($i = 1; $i <= $colCount; $i++) {
-                            $code = ($pageType === 'quality') ? 'PCNL0'.$i : 'PCNL0'.($i+5);
+                            $code = ($pageType === 'quality') ? sprintf('PC%02d', $i) : sprintf('NL%02d', $i);
                             
                             $val_gk = strtoupper(trim($row["gk_{$code}"] ?? ''));
-                            if ($action === 'import_excel') $val_gk = strtoupper(trim($row[($pageType==='quality'?'GK_PC':'GK_NL').$i] ?? ''));
+                            if ($val_gk === '' && isset($row[($pageType==='quality'?'GK_PC':'GK_NL').$i])) {
+                                $val_gk = strtoupper(trim($row[($pageType==='quality'?'GK_PC':'GK_NL').$i]));
+                            }
                             if ($val_gk === '1') $val_gk = 'T'; elseif ($val_gk === '2' || $val_gk === 'D') $val_gk = 'Đ'; elseif ($val_gk === '3') $val_gk = 'C';
 
                             $val_ck = strtoupper(trim($row["ck_{$code}"] ?? ''));
-                            if ($action === 'import_excel') $val_ck = strtoupper(trim($row[($pageType==='quality'?'CK_PC':'CK_NL').$i] ?? ''));
+                            if ($val_ck === '' && isset($row[($pageType==='quality'?'CK_PC':'CK_NL').$i])) {
+                                $val_ck = strtoupper(trim($row[($pageType==='quality'?'CK_PC':'CK_NL').$i]));
+                            }
                             if ($val_ck === '1') $val_ck = 'T'; elseif ($val_ck === '2' || $val_ck === 'D') $val_ck = 'Đ'; elseif ($val_ck === '3') $val_ck = 'C';
 
                             $sql_pcnl = "
@@ -244,7 +254,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             ";
                             $stmt_pcnl = mysqli_prepare($conn, $sql_pcnl);
                             mysqli_stmt_bind_param($stmt_pcnl, "ssssssss", $ma_hs, $hocKy, $namHoc, $code, $val_gk, $nx_gk, $val_ck, $nx_ck);
-                            mysqli_stmt_execute($stmt_pcnl);
+                            if (!mysqli_stmt_execute($stmt_pcnl)) {
+                                throw new Exception(mysqli_stmt_error($stmt_pcnl));
+                            }
                         }
                         $so_dong_thanh_cong++;
                     }

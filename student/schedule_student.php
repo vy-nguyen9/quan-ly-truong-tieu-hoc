@@ -61,72 +61,74 @@ if ($lop_info) {
 
 <style>
 /* CSS TKB Custom */
-.custom-input { border-color: #cbd5e1; background-color: transparent; }
-.custom-input:focus { border-color: var(--navy-bright); box-shadow: 0 0 0 0.2rem rgba(44, 116, 179, 0.25); }
+.custom-input { border-color: var(--input-border); background-color: var(--input-bg); color: var(--text-primary); }
+.custom-input:focus { border-color: var(--input-focus-border); box-shadow: 0 0 0 0.2rem var(--input-focus-ring); }
 
 .tkb-table th, .tkb-table td {
     vertical-align: middle !important;
     padding: 15px;
+    border-color: var(--border-color);
 }
 .tkb-table th {
-    background-color: var(--navy-medium) !important;
-    color: white !important;
-    border-color: var(--navy-deep) !important;
+    background-color: var(--table-header-bg) !important;
+    color: #ffffff !important;
+    border-color: var(--table-header-border) !important;
     font-weight: 600;
 }
-.bg-light-custom { background-color: #f8fafc !important; }
-.tkb-cell:hover { background-color: rgba(44, 116, 179, 0.05); }
+.bg-light-custom { background-color: var(--bg-surface-alt) !important; color: var(--text-heading) !important; }
+.tkb-cell:hover { background-color: var(--table-row-hover); }
 
 .subject-name {
     font-weight: 700;
-    color: var(--navy-bright);
+    color: var(--text-accent);
     margin-bottom: 3px;
     font-size: 0.95rem;
 }
 .teacher-name {
     font-size: 0.8rem;
-    color: #64748b;
+    color: var(--text-muted);
     margin-bottom: 0;
 }
 
-/* Nút bấm Navy */
+/* Nút bấm Chính (Brand Gradient) */
 .btn-navy-bright {
-    background-color: var(--navy-bright) !important;
-    border-color: var(--navy-bright) !important;
-    color: white !important;
+    background: var(--brand-gradient) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
 }
 .btn-navy-bright:hover {
-    background-color: var(--navy-medium) !important;
-    border-color: var(--navy-medium) !important;
-    color: white !important;
+    background: var(--brand-gradient-hover) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
 }
 
 /* --- Dark Mode --- */
-[data-bs-theme="dark"] .bg-slate-50 { background-color: #051426 !important; }
-[data-bs-theme="dark"] .main-card { 
-    background-color: #0A2647 !important; 
-    border: 1px solid #144272 !important; 
+[data-bs-theme="dark"] .bg-slate-50 { background-color: var(--bg-page) !important; }
+[data-bs-theme="dark"] .main-card {
+    background-color: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
 }
 [data-bs-theme="dark"] .main-card .card-header {
-    background-color: #0A2647 !important;
-    border-bottom: 1px solid #144272 !important;
+    background-color: var(--bg-surface-alt) !important;
+    border-bottom: 1px solid var(--border-color) !important;
 }
-[data-bs-theme="dark"] .text-navy-dark { color: #f8fafc !important; }
+[data-bs-theme="dark"] .text-navy-dark { color: var(--text-heading) !important; }
 [data-bs-theme="dark"] .custom-input {
-    background-color: #071b33 !important;
-    color: #f8fafc !important;
-    border-color: #1e293b !important;
+    background-color: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--input-border) !important;
 }
-[data-bs-theme="dark"] .tkb-table th { 
-    background-color: #144272 !important; 
-    border-color: #0A2647 !important; 
+[data-bs-theme="dark"] .tkb-table th {
+    background-color: var(--table-header-bg) !important;
+    border-color: var(--table-header-border) !important;
 }
-[data-bs-theme="dark"] .tkb-table td { border-color: #144272 !important; }
-[data-bs-theme="dark"] .tkb-table tbody { background-color: #0A2647 !important; color: #cbd5e1; }
-[data-bs-theme="dark"] .bg-light-custom { background-color: #071b33 !important; }
-[data-bs-theme="dark"] .tkb-cell:hover { background-color: #144272; }
-[data-bs-theme="dark"] .subject-name { color: #38bdf8; }
-[data-bs-theme="dark"] .teacher-name { color: #94a3b8; }
+[data-bs-theme="dark"] .tkb-table td { border-color: var(--border-color) !important; }
+[data-bs-theme="dark"] .tkb-table tbody { background-color: var(--bg-surface) !important; color: var(--text-primary); }
+[data-bs-theme="dark"] .bg-light-custom { background-color: var(--bg-surface-alt) !important; color: var(--text-heading) !important; }
+[data-bs-theme="dark"] .tkb-cell:hover { background-color: var(--table-row-hover); }
+[data-bs-theme="dark"] .subject-name { color: var(--text-accent); }
+[data-bs-theme="dark"] .teacher-name { color: var(--text-muted); }
+[data-bs-theme="dark"] .tkb-cell .text-black-50 { color: var(--text-muted) !important; }
 
 /* --- Print CSS --- */
 @media print {

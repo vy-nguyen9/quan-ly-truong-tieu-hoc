@@ -64,7 +64,7 @@ $get_dot = $_GET['dot'] ?? 'all';
     </div>
 
     <!-- BỘ LỌC -->
-    <div class="card border-0 shadow-sm rounded-4 mb-4 main-card p-2 d-flex flex-row align-items-center gap-2 flex-wrap" style="background-color: var(--bs-tertiary-bg);">
+    <div class="card border-0 shadow-sm rounded-4 mb-4 main-card p-2 d-flex flex-row align-items-center gap-2 flex-wrap" style="background-color: var(--bg-surface);">
         <select class="form-select shadow-none bg-light fw-bold text-navy-dark w-auto custom-input" id="selectLop">
             <option value="" disabled <?= empty($get_lop) ? 'selected' : '' ?>><i class="fa-solid fa-list"></i> Chọn lớp chủ nhiệm</option>
             <?php foreach ($danh_sach_lop as $lop): ?>

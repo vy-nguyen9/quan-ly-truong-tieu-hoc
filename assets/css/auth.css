@@ -1,13 +1,51 @@
-:root {
-    --navy-dark: #0A2647;
-    --navy-deep: #144272;
-    --navy-medium: #205295;
-    --navy-bright: #2C74B3;
+:root,
+[data-bs-theme="light"] {
+    --primary: #1D356D;
+    --secondary: #52366F;
+    --accent: #86396E;
+    --highlight: #C23E73;
+    --brand-gradient: linear-gradient(110deg, #1D356D, #52366F, #86396E, #C23E73);
+    --brand-gradient-hover: linear-gradient(110deg, #162A57, #442C5E, #732F5E, #AA3262);
+
+    --navy-dark: #1D356D;
+    --navy-deep: #152854;
+    --navy-medium: #52366F;
+    --navy-bright: #86396E;
+
+    --login-bg: #132248;
+    --login-card-bg: rgba(255, 255, 255, 0.80);
+    --login-card-border: rgba(255, 255, 255, 0.45);
+    --login-card-shadow: 0 25px 40px -10px rgba(8, 15, 35, 0.35), 0 0 15px rgba(255, 255, 255, 0.12) inset;
+    --login-heading: #1D356D;
+    --login-label: #16213B;
+    --login-muted: #58657E;
+    --login-input-bg: rgba(255, 255, 255, 0.72);
+    --login-input-focus-bg: rgba(255, 255, 255, 0.96);
+    --login-input-border: rgba(29, 53, 109, 0.25);
+    --login-input-text: #16213B;
+    --login-input-placeholder: #6C7A93;
+    --login-icon: #52366F;
+}
+
+[data-bs-theme="dark"] {
+    --login-bg: #0B1120;
+    --login-card-bg: rgba(21, 31, 54, 0.86);
+    --login-card-border: rgba(134, 57, 110, 0.35);
+    --login-card-shadow: 0 25px 45px -10px rgba(2, 5, 14, 0.65), 0 0 18px rgba(82, 54, 111, 0.16) inset;
+    --login-heading: #F1F5FB;
+    --login-label: #E2E8F0;
+    --login-muted: #9FB1CE;
+    --login-input-bg: rgba(15, 23, 42, 0.78);
+    --login-input-focus-bg: rgba(15, 23, 42, 0.96);
+    --login-input-border: rgba(159, 177, 206, 0.26);
+    --login-input-text: #F1F5FB;
+    --login-input-placeholder: #7D90B2;
+    --login-icon: #E26A99;
 }
 
 body {
     font-family: 'Inter', sans-serif;
-    background-color: var(--navy-dark);
+    background-color: var(--login-bg);
     margin: 0;
     position: relative;
     isolation: isolate;
@@ -25,77 +63,66 @@ body {
    THIẾT KẾ CARD ĐĂNG NHẬP (KÍNH MỜ - GLASSMORPHISM)
 ========================================= */
 .login-card {
-    /* Nền trắng đục trong suốt 75% */
-    background: rgba(255, 255, 255, 0.75);
-    /* Hiệu ứng làm mờ cảnh nền phía sau 20px */
+    background: var(--login-card-bg);
     backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px); /* Hỗ trợ Safari */
+    -webkit-backdrop-filter: blur(20px);
     border-radius: 24px;
-    /* Viền trắng mờ tinh tế định hình khối */
-    border: 1px solid rgba(255, 255, 255, 0.4);
-    /* Bóng đổ nhẹ để tách hộp ra khỏi nền */
-    box-shadow: 0 25px 40px -10px rgba(0, 0, 0, 0.2), 0 0 15px rgba(255, 255, 255, 0.1) inset;
+    border: 1px solid var(--login-card-border);
+    box-shadow: var(--login-card-shadow);
     position: relative;
     overflow: hidden;
 }
 
-/* Các quầng sáng trang trí trong box (Làm nhạt đi để không nhiễu hiệu ứng kính) */
+.login-card .text-muted {
+    color: var(--login-muted) !important;
+}
+
+/* Các quầng sáng trang trí trong box */
 .login-card::before, .login-card::after {
     content: ''; position: absolute; width: 160px; height: 160px; 
     border-radius: 50%; filter: blur(30px); z-index: 0;
 }
-.login-card::before { top: -60px; right: -60px; background: rgba(44, 116, 179, 0.15); }
-.login-card::after { bottom: -60px; left: -60px; background: rgba(20, 66, 114, 0.1); }
-
-/* .logo-icon {
-    width: 64px; height: 64px;
-    background: linear-gradient(to top right, var(--navy-bright), var(--navy-medium));
-    color: white; border-radius: 16px; display: inline-flex;
-    align-items: center; justify-content: center; font-size: 28px;
-    box-shadow: 0 8px 15px -3px rgba(10, 38, 71, 0.2);
-} */
+.login-card::before { top: -60px; right: -60px; background: rgba(194, 62, 115, 0.16); }
+.login-card::after { bottom: -60px; left: -60px; background: rgba(82, 54, 111, 0.16); }
 
 /* =========================================
    Ô NHẬP LIỆU (INPUT FIELDS)
 ========================================= */
 .custom-input-wrap { position: relative; }
-/* Màu Icon xám sẫm / Xanh Navy để tăng độ tương phản trên nền sáng */
-.custom-input-wrap i.left-icon { position: absolute; top: 50%; transform: translateY(-50%); color: var(--navy-medium); font-size: 14px; left: 16px; }
-.custom-input-wrap .right-icon { position: absolute; top: 50%; transform: translateY(-50%); color: var(--navy-medium); font-size: 14px; right: 16px; cursor: pointer; transition: color 0.2s; background: transparent; border: none; padding: 0; }
-.custom-input-wrap .right-icon:hover { color: var(--navy-dark); }
+.custom-input-wrap i.left-icon { position: absolute; top: 50%; transform: translateY(-50%); color: var(--login-icon); font-size: 14px; left: 16px; }
+.custom-input-wrap .right-icon { position: absolute; top: 50%; transform: translateY(-50%); color: var(--login-icon); font-size: 14px; right: 16px; cursor: pointer; transition: color 0.2s; background: transparent; border: none; padding: 0; }
+.custom-input-wrap .right-icon:hover { color: var(--highlight); }
 
 .custom-form-control {
     width: 100%; padding: 12px 16px 12px 42px;
-    /* Nền trắng đục nhẹ hơn box một chút để phân lớp */
-    background-color: rgba(255, 255, 255, 0.6); 
-    /* Viền xanh nhạt tạo ranh giới rõ ràng */
-    border: 1px solid rgba(44, 116, 179, 0.3);
-    border-radius: 12px; font-size: 14px; color: #1E293B; font-weight: 500;
+    background-color: var(--login-input-bg); 
+    border: 1px solid var(--login-input-border);
+    border-radius: 12px; font-size: 14px; color: var(--login-input-text); font-weight: 500;
     transition: all 0.2s ease;
 }
 
 .custom-form-control:focus { 
-    background-color: rgba(255, 255, 255, 0.95); 
-    border-color: var(--navy-bright); 
-    box-shadow: 0 0 0 4px rgba(44, 116, 179, 0.15); 
+    background-color: var(--login-input-focus-bg); 
+    border-color: var(--accent); 
+    box-shadow: 0 0 0 4px rgba(134, 57, 110, 0.18); 
     outline: none; 
 }
 .custom-form-control::placeholder {
-    color: #64748B;
+    color: var(--login-input-placeholder);
 }
 
 /* =========================================
-   NÚT ĐĂNG NHẬP (GIỮ MÀU XANH ĐẬM)
+   NÚT ĐĂNG NHẬP (GRADIENT THƯƠNG HIỆU)
 ========================================= */
 .btn-submit {
-    background: linear-gradient(to right, var(--navy-dark), var(--navy-medium));
-    color: white; border: none; padding: 14px; border-radius: 12px;
-    font-weight: 700; font-size: 15px; box-shadow: 0 10px 15px -3px rgba(10, 38, 71, 0.2); transition: all 0.3s ease;
+    background: var(--brand-gradient);
+    color: #ffffff; border: none; padding: 14px; border-radius: 12px;
+    font-weight: 700; font-size: 15px; box-shadow: 0 10px 18px -3px rgba(29, 53, 109, 0.28); transition: all 0.3s ease;
 }
-.btn-submit:hover { background: linear-gradient(to right, var(--navy-deep), var(--navy-bright)); transform: translateY(-1px); box-shadow: 0 10px 15px -3px rgba(10, 38, 71, 0.3); color: white; }
+.btn-submit:hover { background: var(--brand-gradient-hover); transform: translateY(-1px); box-shadow: 0 12px 20px -3px rgba(134, 57, 110, 0.35); color: #ffffff; }
 
-.form-check-input { background-color: rgba(255, 255, 255, 0.6); border-color: rgba(44, 116, 179, 0.3); }
-.form-check-input:checked { background-color: var(--navy-bright); border-color: var(--navy-bright); }
+.form-check-input { background-color: var(--login-input-bg); border-color: var(--login-input-border); }
+.form-check-input:checked { background-color: var(--accent); border-color: var(--accent); }
 
 
 /* =========================================
@@ -103,12 +130,12 @@ body {
 ========================================= */
 .login-bg-art {
     position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
-    background: radial-gradient(ellipse at 50% 45%, rgba(32, 82, 149, 0.3) 0%, transparent 65%);
+    background: radial-gradient(ellipse at 50% 45%, rgba(82, 54, 111, 0.32) 0%, rgba(29, 53, 109, 0.18) 45%, transparent 72%);
 }
 
-.navy-glow { position: absolute; width: 420px; height: 420px; border-radius: 50%; filter: blur(90px); opacity: 0.17; will-change: transform; }
-.glow-one { top: -170px; left: -100px; background: #2c74b3; animation: navy-glow-one 18s ease-in-out infinite alternate; }
-.glow-two { right: -150px; bottom: -190px; background: #205295; animation: navy-glow-two 22s ease-in-out infinite alternate; }
+.navy-glow { position: absolute; width: 420px; height: 420px; border-radius: 50%; filter: blur(90px); opacity: 0.22; will-change: transform; }
+.glow-one { top: -170px; left: -100px; background: #52366F; animation: navy-glow-one 18s ease-in-out infinite alternate; }
+.glow-two { right: -150px; bottom: -190px; background: #C23E73; animation: navy-glow-two 22s ease-in-out infinite alternate; }
 
 .dong-son-wrapper {
     position: absolute;

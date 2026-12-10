@@ -16,7 +16,7 @@ document.addEventListener("DOMContentLoaded", function() {
     const htmlEl = document.documentElement;
 
     // Kiểm tra trạng thái đã lưu khi vừa load trang
-    const savedTheme = localStorage.getItem('theme') || 'light';
+    const savedTheme = localStorage.getItem('eduprimary_theme') || 'light';
     htmlEl.setAttribute('data-bs-theme', savedTheme);
     updateIcon(savedTheme);
 
@@ -27,7 +27,7 @@ document.addEventListener("DOMContentLoaded", function() {
             
             // Cập nhật giao diện và lưu vào bộ nhớ trình duyệt
             htmlEl.setAttribute('data-bs-theme', newTheme);
-            localStorage.setItem('theme', newTheme);
+            localStorage.setItem('eduprimary_theme', newTheme);
             
             updateIcon(newTheme);
         });

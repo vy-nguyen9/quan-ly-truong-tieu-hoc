@@ -23,7 +23,7 @@ $sql_lop = "
     SELECT DISTINCT pcd.khoi, pcd.ma_nhom_lop, pcd.stt, pcd.ma_truong 
     FROM phan_cong_day pcd
     WHERE pcd.ma_nguoi_dung = ? AND pcd.ma_nam = ?
-    ORDER BY pcd.khoi, pcd.stt
+    ORDER BY pcd.khoi, pcd.ma_nhom_lop, pcd.stt
 ";
 $stmt_lop = mysqli_prepare($conn, $sql_lop);
 mysqli_stmt_bind_param($stmt_lop, "ss", $ma_gv, $nam_hoc_hien_tai);
@@ -74,7 +74,7 @@ $thoi_khoa_bieu_gv = mysqli_fetch_all(mysqli_stmt_get_result($stmt_tkb), MYSQLI_
                         <option value="">-- Chọn lớp cần điểm danh --</option>
                         <?php foreach ($danh_sach_lop as $lop): ?>
                             <?php $val = $lop['khoi'] . '_' . $lop['ma_nhom_lop'] . '_' . $lop['stt'] . '_' . $lop['ma_truong']; ?>
-                            <option value="<?= $val ?>">Lớp <?= $lop['khoi'] ?>/<?= $lop['stt'] ?> (Năm <?= $nam_hoc_hien_tai ?>)</option>
+                            <option value="<?= $val ?>">Lớp <?= $lop['khoi'] . $lop['ma_nhom_lop'] . $lop['stt'] ?> (Năm <?= $nam_hoc_hien_tai ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>

@@ -1,0 +1,101 @@
+/* ==========================================================================
+   STUDENT SUMMARY MODAL - ĐỒNG BỘ STYLE.CSS
+   ========================================================================== */
+
+.student-clickable-row {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.student-clickable-row:hover {
+    background-color: var(--table-row-hover) !important;
+}
+
+.summary-top-strip {
+    height: 5px;
+    width: 100%;
+    background: var(--brand-gradient);
+}
+
+.summary-profile-banner {
+    background: var(--brand-gradient);
+    color: #FFFFFF;
+    border-radius: 14px;
+    padding: 1.25rem 1.5rem;
+}
+
+.summary-avatar-circle {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid rgba(255, 255, 255, 0.35);
+    background-color: rgba(255, 255, 255, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #FFFFFF;
+    flex-shrink: 0;
+}
+
+.summary-section-block {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    overflow: hidden;
+    margin-bottom: 1.25rem;
+}
+
+.summary-section-header {
+    background-color: var(--bg-surface-alt);
+    border-bottom: 1px solid var(--border-color);
+    padding: 0.75rem 1.15rem;
+    font-weight: 700;
+    color: var(--text-heading);
+    font-size: 0.95rem;
+}
+
+.info-grid-item {
+    padding: 0.55rem 0;
+    border-bottom: 1px dashed var(--border-color);
+    font-size: 0.9rem;
+}
+
+.info-grid-item:last-child {
+    border-bottom: none;
+}
+
+.term-compare-box {
+    background-color: var(--bg-surface-alt);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 1rem;
+}
+
+.level-pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.pill-t {
+    background-color: var(--status-success-bg);
+    color: var(--status-success);
+    border: 1px solid var(--status-success-border);
+}
+
+.pill-h {
+    background-color: var(--status-info-bg);
+    color: var(--status-info);
+    border: 1px solid var(--status-info-border);
+}
+
+.pill-c {
+    background-color: var(--status-danger-bg);
+    color: var(--status-danger);
+    border: 1px solid var(--status-danger-border);
+}

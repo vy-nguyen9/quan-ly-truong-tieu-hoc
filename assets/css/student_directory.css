@@ -1,0 +1,701 @@
+/* ==========================================================================
+   QUẢN LÝ HỒ SƠ HỌC SINH - CLEAN EDITORIAL & CARD GRID (LIGHT / DARK MODE)
+   Đồng bộ hệ màu của style_2.css - Không dùng viền gradient
+   ========================================================================== */
+
+.editorial-page-wrap {
+    max-width: 1400px;
+    font-size: 1rem;
+    line-height: 1.55;
+}
+
+/* --------------------------------------------------------------------------
+   1. TIÊU ĐỀ NẰM NGOÀI KHỐI TRẮNG
+   -------------------------------------------------------------------------- */
+.page-outside-title {
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: var(--text-heading);
+    letter-spacing: -0.015em;
+}
+
+.page-outside-meta {
+    font-size: 0.95rem;
+    color: var(--text-secondary);
+}
+
+.page-outside-meta strong {
+    color: var(--text-heading);
+}
+
+/* --------------------------------------------------------------------------
+   2. KHỐI TRẮNG BỘ LỌC & TÌM KIẾM
+   -------------------------------------------------------------------------- */
+.directory-filter-strip {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 1.25rem 1.5rem;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+}
+
+[data-bs-theme="dark"] .directory-filter-strip {
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.editorial-input {
+    font-size: 0.96rem;
+    min-height: 44px;
+}
+
+/* --------------------------------------------------------------------------
+   3. LƯỚI THẺ HỒ SƠ HỌC SINH (THẺ LƠ LỬNG, BÓNG ĐEN MỀM)
+   -------------------------------------------------------------------------- */
+.student-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1.65rem;
+}
+
+.student-profile-card {
+    position: relative;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08), 0 3px 8px rgba(0, 0, 0, 0.04);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.25s ease;
+}
+
+/* Hiệu ứng nổi / bay nhẹ khi di chuột vào thẻ */
+.student-profile-card:hover {
+    transform: translateY(-7px);
+    border-color: var(--border-strong);
+    box-shadow: 0 20px 38px rgba(0, 0, 0, 0.14), 0 6px 14px rgba(0, 0, 0, 0.06);
+}
+
+[data-bs-theme="dark"] .student-profile-card {
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 4px 10px rgba(0, 0, 0, 0.25);
+}
+
+[data-bs-theme="dark"] .student-profile-card:hover {
+    border-color: var(--border-strong);
+    box-shadow: 0 22px 42px rgba(0, 0, 0, 0.68), 0 8px 18px rgba(0, 0, 0, 0.4);
+}
+
+/* Khu vực khung ảnh 3x4 */
+.card-photo-stage {
+    position: relative;
+    padding: 1.35rem 1.25rem 1rem;
+    background-color: var(--bg-surface);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* Số thứ tự góc trái */
+.card-order-num {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    line-height: 1;
+}
+
+/* Chữ giới tính góc phải: chỉ tô màu xanh / hồng, không bọc box */
+.card-gender-text {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.card-gender-text.is-male {
+    color: #0284C7;
+}
+
+.card-gender-text.is-female {
+    color: #C23E73;
+}
+
+[data-bs-theme="dark"] .card-gender-text.is-male {
+    color: #38BDF8;
+}
+
+[data-bs-theme="dark"] .card-gender-text.is-female {
+    color: #F472B6;
+}
+
+.photo-frame-3x4 {
+    width: 136px;
+    aspect-ratio: 3 / 4;
+    border-radius: 12px;
+    overflow: hidden;
+    background-color: var(--bg-surface-alt);
+    border: 1px solid var(--border-color);
+    transition: transform 0.25s ease;
+}
+
+.student-profile-card:hover .photo-frame-3x4 {
+    transform: scale(1.02);
+}
+
+.photo-3x4-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.photo-3x4-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--bg-surface-alt);
+    color: var(--text-heading);
+    padding: 0.5rem;
+    text-align: center;
+}
+
+.placeholder-initial {
+    font-size: 2.35rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.placeholder-caption {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 0.35rem;
+}
+
+/* Đường kẻ ngang phân tách */
+.card-editorial-divider {
+    margin: 0 1.25rem;
+    border: 0;
+    border-top: 1px solid var(--border-color);
+    opacity: 1;
+}
+
+/* Khối thông tin Họ tên - Mã HS - Ngày sinh */
+.card-identity-block {
+    padding: 1rem 1.25rem 0.65rem;
+    text-align: center;
+    flex: 1;
+}
+
+.card-student-name {
+    font-size: 1.14rem;
+    font-weight: 700;
+    color: var(--text-heading);
+    margin-bottom: 0.3rem;
+    line-height: 1.3;
+}
+
+.card-student-id {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 0.2rem;
+}
+
+.card-student-dob {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+}
+
+/* Chân thẻ: 2 liên kết chữ gạch chân liền mạch kèm mũi tên >> */
+.card-actions-footer {
+    padding: 0.35rem 1.35rem 1.2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.4rem;
+}
+
+.card-text-link {
+    display: inline-block;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    border-bottom: 1.5px solid currentColor;
+    padding-bottom: 1px;
+    line-height: 1.35;
+    transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.card-text-link .link-arrows {
+    display: inline-block;
+    margin-left: 3px;
+    transition: transform 0.2s ease;
+}
+
+.card-text-link:hover .link-arrows {
+    transform: translateX(3px);
+}
+
+/* Xem chi tiết: màu nhấn thương hiệu */
+.card-text-link.link-detail {
+    color: var(--highlight);
+}
+
+.card-text-link.link-detail:hover {
+    color: var(--accent);
+}
+
+[data-bs-theme="dark"] .card-text-link.link-detail {
+    color: #F07AA8;
+}
+
+[data-bs-theme="dark"] .card-text-link.link-detail:hover {
+    color: #F9A8C9;
+}
+
+/* Sửa hồ sơ: màu xanh navy chủ đạo */
+.card-text-link.link-edit {
+    color: var(--primary);
+}
+
+.card-text-link.link-edit:hover {
+    color: var(--secondary);
+}
+
+[data-bs-theme="dark"] .card-text-link.link-edit {
+    color: #93C5FD;
+}
+
+[data-bs-theme="dark"] .card-text-link.link-edit:hover {
+    color: #DBEAFE;
+}
+
+/* --------------------------------------------------------------------------
+   4. THANH PHÂN TRANG GIỐNG MẪU (Tổng số X mục  < [1] 2 3 >  [ 12 v ])
+   -------------------------------------------------------------------------- */
+.custom-footer-pagination {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 0.5rem 0.25rem;
+}
+
+.total-items-label {
+    font-size: 0.96rem;
+    color: var(--text-primary);
+    font-weight: 500;
+}
+
+.pagination-nav-cluster {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.page-numbers-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.page-arrow-btn,
+.page-num-btn {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: var(--text-primary);
+    font-size: 0.95rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.page-arrow-btn:hover:not(:disabled),
+.page-num-btn:hover:not(.active) {
+    background-color: var(--bg-surface);
+    border-color: var(--border-color);
+}
+
+.page-arrow-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.page-num-btn.active {
+    background-color: var(--bg-surface);
+    border-color: var(--primary);
+    color: var(--primary);
+    font-weight: 700;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+[data-bs-theme="dark"] .page-num-btn.active {
+    border-color: var(--accent);
+    color: #F07AA8;
+}
+
+.page-size-dropdown {
+    width: auto;
+    min-width: 78px;
+    height: 38px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    background-color: var(--bg-surface);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   5. TRANG CHI TIẾT HỒ SƠ HỌC SINH (STUDENT DOSSIER)
+   -------------------------------------------------------------------------- */
+.dossier-hero-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.07);
+}
+
+.dossier-hero-body {
+    padding: 2rem;
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+}
+
+.dossier-avatar-column {
+    flex-shrink: 0;
+}
+
+.dossier-large-avatar,
+.dossier-large-fallback {
+    width: 132px;
+    aspect-ratio: 3 / 4;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+}
+
+.dossier-large-avatar {
+    object-fit: cover;
+    display: block;
+}
+
+.dossier-large-fallback {
+    background-color: var(--bg-surface-alt);
+    color: var(--text-heading);
+    font-size: 2.75rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.dossier-identity-column {
+    flex: 1;
+    min-width: 0;
+}
+
+.dossier-kicker {
+    font-size: 0.86rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--text-accent);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.dossier-student-name {
+    font-size: 1.9rem;
+    font-weight: 700;
+    color: var(--text-heading);
+    margin-bottom: 0;
+}
+
+.dossier-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.meta-pair-wide {
+    grid-column: span 2;
+}
+
+.meta-key {
+    display: block;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+}
+
+.meta-val {
+    display: block;
+    font-size: 1rem;
+    color: var(--text-primary);
+}
+
+.dossier-period-bar {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 1.25rem 1.5rem;
+}
+
+.dossier-section {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
+}
+
+.dossier-section-head {
+    background-color: var(--bg-surface-alt);
+    border-bottom: 1px solid var(--border-color);
+    padding: 1rem 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.dossier-section-head > div {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.section-index {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background-color: var(--primary);
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+
+.section-heading {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--text-heading);
+    margin: 0;
+}
+
+.section-note {
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+}
+
+.dossier-academic-table thead th {
+    background-color: var(--table-header-bg);
+    color: #FFFFFF;
+    font-weight: 600;
+    font-size: 0.92rem;
+    padding: 0.85rem 1.1rem;
+}
+
+.dossier-academic-table tbody td {
+    padding: 0.9rem 1.1rem;
+    font-size: 0.98rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.grade-pill {
+    display: inline-block;
+    padding: 0.2rem 0.7rem;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    background-color: var(--bg-surface-alt);
+    border: 1px solid var(--border-strong);
+}
+
+.grade-pill-ok {
+    background-color: var(--status-success-bg);
+    color: var(--status-success);
+    border-color: var(--status-success-border);
+}
+
+.grade-pill-warn {
+    background-color: var(--status-danger-bg);
+    color: var(--status-danger);
+    border-color: var(--status-danger-border);
+}
+
+.pcnl-group-card {
+    background-color: var(--bg-surface-alt);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 1.25rem;
+}
+
+.pcnl-group-title {
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--text-heading);
+    padding-bottom: 0.65rem;
+    margin-bottom: 0.85rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.pcnl-item-row {
+    padding: 0.65rem 0;
+    border-bottom: 1px dashed var(--border-color);
+}
+
+.pcnl-item-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.pcnl-tag {
+    font-size: 0.85rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 6px;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+}
+
+.att-stat-box {
+    background-color: var(--bg-surface-alt);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 1rem;
+    text-align: center;
+}
+
+.att-stat-num {
+    display: block;
+    font-size: 1.65rem;
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.att-stat-lbl {
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+}
+
+.attendance-timeline {
+    border-left: 2px solid var(--border-strong);
+    margin-left: 0.75rem;
+    padding-left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.timeline-entry {
+    position: relative;
+    background-color: var(--bg-surface-alt);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.timeline-entry::before {
+    content: "";
+    position: absolute;
+    left: -1.62rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: var(--primary);
+}
+
+.timeline-entry.entry-absent::before {
+    background-color: var(--highlight);
+}
+
+.timeline-date {
+    font-weight: 700;
+    color: var(--text-heading);
+    min-width: 110px;
+}
+
+.transcript-preview-sheet {
+    background-color: var(--bg-surface-alt);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 1.25rem;
+}
+
+.empty-state-panel {
+    background-color: var(--bg-surface-alt);
+    border: 1px dashed var(--border-strong);
+    border-radius: 12px;
+    padding: 1.5rem;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+.editorial-notice-box {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--primary);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+}
+
+@media (max-width: 991.98px) {
+    .dossier-hero-body {
+        flex-direction: column;
+        padding: 1.5rem;
+    }
+
+    .dossier-meta-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 575.98px) {
+    .student-cards-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .dossier-meta-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .meta-pair-wide {
+        grid-column: span 1;
+    }
+
+    .custom-footer-pagination {
+        justify-content: center;
+    }
+}

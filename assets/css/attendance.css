@@ -6,8 +6,8 @@
 /* Định dạng nhãn trạng thái CHƯA CHỌN - Tinh gọn, lịch sự */
 .status-label {
     cursor: pointer !important;
-    border: 1px solid #cbd5e1 !important;
-    color: #475569 !important;
+    border: 1px solid var(--border-strong) !important;
+    color: var(--text-secondary) !important;
     padding: 0.375rem 0.85rem !important;
     border-radius: 4px !important;
     font-size: 0.8rem !important;
@@ -17,52 +17,58 @@
 }
 
 .status-label:hover {
-    background-color: #f1f5f9 !important;
+    background-color: var(--bg-surface-hover) !important;
+    color: var(--text-heading) !important;
 }
 
-/* Định dạng KHI ĐƯỢC CHỌN - ĐỒNG NHẤT TONE NAVY */
+/* Định dạng KHI ĐƯỢC CHỌN - ĐỒNG NHẤT THƯƠNG HIỆU */
 .radio-status:checked + .status-label {
-    background-color: var(--navy-bright) !important;
+    background: var(--brand-gradient) !important;
     color: #ffffff !important;
-    border-color: var(--navy-bright) !important;
+    border-color: transparent !important;
+    box-shadow: 0 2px 8px rgba(82, 54, 111, 0.28);
 }
 
-/* Thống kê 4 khối (Màu xanh Navy tĩnh) */
+/* Thống kê 4 khối */
 .stat-box {
-    background-color: var(--navy-medium) !important;
+    background-color: var(--primary) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
     border-radius: 8px;
 }
 
 /* --- DARK MODE CHO TRANG ĐIỂM DANH --- */
 [data-bs-theme="dark"] h4.text-navy-dark {
-    color: #ffffff !important;
+    color: var(--text-heading) !important;
 }
 
 [data-bs-theme="dark"] .form-label.text-navy-dark {
-    color: #f8fafc !important;
+    color: var(--text-primary) !important;
 }
 
 /* Style cho các nhãn trạng thái ở chế độ tối */
 [data-bs-theme="dark"] .status-label {
-    border-color: #334155 !important;
-    color: #cbd5e1 !important;
+    border-color: var(--border-strong) !important;
+    color: var(--text-secondary) !important;
 }
 [data-bs-theme="dark"] .status-label:hover {
-    background-color: #1e293b !important;
+    background-color: var(--bg-surface-hover) !important;
+    color: #ffffff !important;
 }
 
 [data-bs-theme="dark"] .stat-box {
-    background-color: #144272 !important;
+    background-color: var(--bg-surface-alt) !important;
+    border: 1px solid var(--border-strong) !important;
 }
 
 /* Fix lỗi Dark Mode cho các nút sử dụng class bg-white */
 [data-bs-theme="dark"] .btn.bg-white {
-    background-color: #1e293b !important; /* Nền xanh đen dịu mắt */
-    border-color: #475569 !important; /* Viền xám tối */
-    color: #e2e8f0 !important; /* Chữ trắng xám */
+    background-color: var(--bg-surface) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--text-primary) !important;
 }
 
-[data-bs-theme="dark"] .btn.bg-white:hover {
-    background-color: #334155 !important; /* Sáng lên một chút khi di chuột */
+[data-bs-theme="dark"] .btn.bg-white:hover:not(:disabled) {
+    background-color: var(--bg-surface-hover) !important;
     color: #ffffff !important;
+    border-color: var(--accent) !important;
 }
