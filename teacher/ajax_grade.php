@@ -16,17 +16,79 @@ $hocKy    = $_POST['hocKy'] ?? 'HK1';
 $pageType = $_POST['pageType'] ?? '';
 $maMon    = $_POST['maMon'] ?? '';
 
-function normalizeMucDatServer($val, $pageType) {
+function normalizeMucDatServer($val, $pageType)
+{
     $s = trim((string)($val ?? ''));
     if ($s === '') return null;
     $s = mb_strtolower($s, 'UTF-8');
     $map = [
-        'à'=>'a','á'=>'a','ạ'=>'a','ả'=>'a','ã'=>'a','â'=>'a','ầ'=>'a','ấ'=>'a','ậ'=>'a','ẩ'=>'a','ẫ'=>'a','ă'=>'a','ằ'=>'a','ắ'=>'a','ặ'=>'a','ẳ'=>'a','ẵ'=>'a',
-        'è'=>'e','é'=>'e','ẹ'=>'e','ẻ'=>'e','ẽ'=>'e','ê'=>'e','ề'=>'e','ế'=>'e','ệ'=>'e','ể'=>'e','ễ'=>'e',
-        'ì'=>'i','í'=>'i','ị'=>'i','ỉ'=>'i','ĩ'=>'i',
-        'ò'=>'o','ó'=>'o','ọ'=>'o','ỏ'=>'o','õ'=>'o','ô'=>'o','ồ'=>'o','ố'=>'o','ộ'=>'o','ổ'=>'o','ỗ'=>'o','ơ'=>'o','ờ'=>'o','ớ'=>'o','ợ'=>'o','ở'=>'o','ỡ'=>'o',
-        'ù'=>'u','ú'=>'u','ụ'=>'u','ủ'=>'u','ũ'=>'u','ư'=>'u','ừ'=>'u','ứ'=>'u','ự'=>'u','ử'=>'u','ữ'=>'u',
-        'ỳ'=>'y','ý'=>'y','ỵ'=>'y','ỷ'=>'y','ỹ'=>'y','đ'=>'d'
+        'à' => 'a',
+        'á' => 'a',
+        'ạ' => 'a',
+        'ả' => 'a',
+        'ã' => 'a',
+        'â' => 'a',
+        'ầ' => 'a',
+        'ấ' => 'a',
+        'ậ' => 'a',
+        'ẩ' => 'a',
+        'ẫ' => 'a',
+        'ă' => 'a',
+        'ằ' => 'a',
+        'ắ' => 'a',
+        'ặ' => 'a',
+        'ẳ' => 'a',
+        'ẵ' => 'a',
+        'è' => 'e',
+        'é' => 'e',
+        'ẹ' => 'e',
+        'ẻ' => 'e',
+        'ẽ' => 'e',
+        'ê' => 'e',
+        'ề' => 'e',
+        'ế' => 'e',
+        'ệ' => 'e',
+        'ể' => 'e',
+        'ễ' => 'e',
+        'ì' => 'i',
+        'í' => 'i',
+        'ị' => 'i',
+        'ỉ' => 'i',
+        'ĩ' => 'i',
+        'ò' => 'o',
+        'ó' => 'o',
+        'ọ' => 'o',
+        'ỏ' => 'o',
+        'õ' => 'o',
+        'ô' => 'o',
+        'ồ' => 'o',
+        'ố' => 'o',
+        'ộ' => 'o',
+        'ổ' => 'o',
+        'ỗ' => 'o',
+        'ơ' => 'o',
+        'ờ' => 'o',
+        'ớ' => 'o',
+        'ợ' => 'o',
+        'ở' => 'o',
+        'ỡ' => 'o',
+        'ù' => 'u',
+        'ú' => 'u',
+        'ụ' => 'u',
+        'ủ' => 'u',
+        'ũ' => 'u',
+        'ư' => 'u',
+        'ừ' => 'u',
+        'ứ' => 'u',
+        'ự' => 'u',
+        'ử' => 'u',
+        'ữ' => 'u',
+        'ỳ' => 'y',
+        'ý' => 'y',
+        'ỵ' => 'y',
+        'ỷ' => 'y',
+        'ỹ' => 'y',
+        'đ' => 'd'
     ];
     $s = preg_replace('/\s+/', ' ', strtr($s, $map));
 
@@ -43,7 +105,8 @@ function normalizeMucDatServer($val, $pageType) {
     }
 }
 
-function normalizeDiemServer($val) {
+function normalizeDiemServer($val)
+{
     $s = str_replace(',', '.', trim((string)($val ?? '')));
     if ($s === '') return null;
     if (preg_match('/^\d{2,3}$/', $s)) {
@@ -58,7 +121,8 @@ function normalizeDiemServer($val) {
 // =========================================================================
 // HÀM PHỤ TRỢ: LẤY KHO GỢI Ý NHẬN XÉT THEO TỪNG TIÊU CHÍ (ma_pcnl + muc_dat)
 // =========================================================================
-function getPcnlSuggestionsByCriterion($conn, $prefixLike) {
+function getPcnlSuggestionsByCriterion($conn, $prefixLike)
+{
     $pool = [];
     $sql = "
         SELECT ma_pcnl, muc_dat, nhan_xet, COUNT(*) AS cnt
@@ -93,15 +157,31 @@ function getPcnlSuggestionsByCriterion($conn, $prefixLike) {
 }
 
 // =========================================================================
-// 1. LẤY DANH SÁCH MÔN HỌC (CHO TRANG grade_subject.php)
+// 1. LẤY DANH SÁCH MÔN HỌC ĐƯỢC PHÂN CÔNG DẠY (CHO TRANG grade_subject.php)
 // =========================================================================
 if ($action === 'get_subjects') {
+    $ma_gv = $_SESSION['user_id'] ?? '';
     $parts = explode('_', $lopData);
-    $khoi = (int)($parts[0] ?? 0);
+    $khoi      = (int)($parts[0] ?? 0);
+    $nhom      = $parts[1] ?? '';
+    $stt       = (int)($parts[2] ?? 0);
+    $ma_truong = $parts[3] ?? '';
 
-    $sql = "SELECT ma_mon, ten_mon, hinh_thuc_danh_gia FROM mon_hoc WHERE khoi = ? ORDER BY ma_mon ASC";
+    $sql = "
+        SELECT DISTINCT mh.ma_mon, mh.ten_mon, mh.hinh_thuc_danh_gia
+        FROM phan_cong_day pcd
+        JOIN mon_hoc mh ON pcd.ma_mon = mh.ma_mon
+        WHERE pcd.ma_nguoi_dung = ?
+          AND pcd.ma_nam = ?
+          AND pcd.hoc_ky = ?
+          AND pcd.khoi = ?
+          AND pcd.ma_nhom_lop = ?
+          AND pcd.stt = ?
+          AND pcd.ma_truong = ?
+        ORDER BY mh.ma_mon ASC
+    ";
     $stmt = mysqli_prepare($conn, $sql);
-    mysqli_stmt_bind_param($stmt, "i", $khoi);
+    mysqli_stmt_bind_param($stmt, "sssisis", $ma_gv, $namHoc, $hocKy, $khoi, $nhom, $stt, $ma_truong);
     mysqli_stmt_execute($stmt);
     $data = mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC);
 
@@ -184,7 +264,7 @@ if ($action === 'get_students_grade') {
 
     // --- NHÁNH MÔN HỌC (grade_subject.php) ---
     if ($pageType === 'subject') {
-        $stmt_kq = mysqli_prepare($conn, "SELECT * FROM ket_qua_mon_hoc WHERE ma_nam = ? AND hoc_ky = ? AND ma_mon = ?");
+        $stmt_kq = mysqli_prepare($conn, "SELECT * FROM danh_gia_mon_hoc WHERE ma_nam = ? AND hoc_ky = ? AND ma_mon_hoc = ?");
         mysqli_stmt_bind_param($stmt_kq, "sss", $namHoc, $hocKy, $maMon);
         mysqli_stmt_execute($stmt_kq);
         $res_kq = mysqli_stmt_get_result($stmt_kq);
@@ -266,7 +346,7 @@ if ($action === 'save_grades' || $action === 'import_excel') {
     // --- NHÁNH MÔN HỌC ---
     if ($pageType === 'subject') {
         $sql_upsert = "
-            INSERT INTO ket_qua_mon_hoc (ma_hoc_sinh, hoc_ky, ma_nam, ma_mon, muc_dat_giua_ky, nhan_xet_giua_ky, muc_dat_cuoi_ky, diem_cuoi_ky, nhan_xet_cuoi_ky)
+            INSERT INTO danh_gia_mon_hoc (ma_hoc_sinh, hoc_ky, ma_nam, ma_mon_hoc, muc_dat_giua_ky, nhan_xet_giua_ky, muc_dat_cuoi_ky, diem_cuoi_ky, nhan_xet_cuoi_ky)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
                 muc_dat_giua_ky = VALUES(muc_dat_giua_ky),

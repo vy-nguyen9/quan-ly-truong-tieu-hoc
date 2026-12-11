@@ -439,13 +439,22 @@ document.addEventListener("DOMContentLoaded", function() {
         monHocCard.classList.remove('d-none');
         monHocTabs.innerHTML = '<li class="nav-item"><span class="nav-link py-3 text-muted">Đang tải...</span></li>';
         
+        const hk = document.querySelector('input[name="btnHocKy"]:checked').value;
         const formData = new FormData();
         formData.append('action', 'get_subjects');
         formData.append('lopData', currentLop);
         formData.append('namHoc', document.getElementById('namHocCurrent').value);
+        formData.append('hocKy', hk);
 
         fetch('../ajax_grade.php', { method: 'POST', body: formData })
-        .then(res => res.json())
+        .then(async res => {
+            const text = await res.text();
+            try {
+                return JSON.parse(text);
+            } catch (e) {
+                throw new Error(`HTTP ${res.status}: ${text.replace(/<[^>]*>/g, '').trim().substring(0, 180)}`);
+            }
+        })
         .then(res => {
             monHocTabs.innerHTML = '';
             if(res.status === 'success' && res.data.length > 0) {
@@ -467,11 +476,12 @@ document.addEventListener("DOMContentLoaded", function() {
                 hinhThucMonHienTai = res.data[0].hinh_thuc_danh_gia;
                 loadDanhSach();
             } else {
-                monHocTabs.innerHTML = '<li class="nav-item"><span class="nav-link py-3 text-danger">Không có môn học</span></li>';
+                monHocTabs.innerHTML = `<li class="nav-item"><span class="nav-link py-3 text-danger">${res.message || 'Không có môn học'}</span></li>`;
                 bangDiemCard.classList.add('d-none');
             }
-        }).catch(() => {
-            monHocTabs.innerHTML = '<li class="nav-item"><span class="nav-link py-3 text-danger">Lỗi kết nối CSDL</span></li>';
+        }).catch(err => {
+            console.error(err);
+            monHocTabs.innerHTML = `<li class="nav-item"><span class="nav-link py-3 text-danger">Lỗi: ${err.message}</span></li>`;
         });
     }
 
@@ -988,7 +998,14 @@ document.addEventListener("DOMContentLoaded", function() {
         formData.append('saveData', JSON.stringify(saveData));
 
         fetch('../ajax_grade.php', { method: 'POST', body: formData })
-        .then(res => res.json())
+        .then(async res => {
+            const text = await res.text();
+            try {
+                return JSON.parse(text);
+            } catch (e) {
+                throw new Error(`HTTP ${res.status}: ${text.substring(0, 150)}`);
+            }
+        })
         .then(res => {
             alert(res.message);
             if (res.status === 'success' && isPcnlPage()) {
@@ -1002,8 +1019,9 @@ document.addEventListener("DOMContentLoaded", function() {
             }
             btnLuuDiem.innerHTML = originalBtnText;
             btnLuuDiem.disabled = false;
-        }).catch(() => {
-            alert("Lỗi kết nối khi lưu dữ liệu.");
+        }).catch(err => {
+            console.error(err);
+            alert("Lỗi kết nối khi lưu dữ liệu: " + err.message);
             btnLuuDiem.innerHTML = originalBtnText;
             btnLuuDiem.disabled = false;
         });
