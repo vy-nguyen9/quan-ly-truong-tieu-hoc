@@ -98,7 +98,7 @@ $get_dot = $_GET['dot'] ?? 'all';
     <!-- BẢNG ĐÁNH GIÁ -->
     <div class="card border-0 shadow-sm rounded-4 main-card overflow-hidden d-none" id="bangDiemCard">
         <div class="card-header bg-light border-bottom p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <h6 class="fw-bold text-navy-dark mb-0"><i class="fa-solid fa-list-check me-2"></i>Danh sách đánh giá</h6>
+            <h6 class="fw-bold text-navy-dark mb-0">Danh sách đánh giá</h6>
             <div class="d-flex gap-2">
                 <input type="file" id="importExcel" accept=".xlsx, .xls" class="d-none">
                 <button class="btn btn-sm btn-outline-secondary fw-bold bg-white shadow-sm" onclick="document.getElementById('importExcel').click()"><i class="fa-solid fa-file-import me-1"></i> Nhập dữ liệu</button>

@@ -291,7 +291,7 @@ function getTenMucDat($val) {
             <div class="info-col-7"><strong>Ngày sinh:</strong> <?= htmlspecialchars($ngay_sinh) ?></div>
             <div class="info-col-5"><strong>Dân tộc:</strong> <?= htmlspecialchars($dan_toc) ?></div>
         </div>
-        <div class="info-row"><div class="info-col-12"><strong>Nơi sinh:</strong> </div></div>
+        <!-- <div class="info-row"><div class="info-col-12"><strong>Nơi sinh:</strong> </div></div> -->
         <div class="info-row"><div class="info-col-12"><strong>Địa chỉ:</strong> <?= htmlspecialchars($dia_chi) ?></div></div>
 
         <!-- 1. BẢNG MÔN HỌC -->

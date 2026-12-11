@@ -1,5 +1,5 @@
 /* ==========================================================================
-   REPORTS MODULE - ĐỒNG BỘ HOÀN TOÀN VỚI STYLE.CSS (AVES BRAND PALETTE)
+   REPORTS / STATISTICS MODULE - ĐỒNG BỘ MÀU BẢNG HỌC BẠ & GIAO DIỆN AVES
    ========================================================================== */
 
 .report-header-card {
@@ -15,12 +15,13 @@
     background: var(--brand-gradient);
 }
 
-/* Segmented Control chuyển tab */
+/* Segmented Control chuyển tab - không bao giờ xuống dòng khi zoom */
 .report-segment-control {
     display: inline-flex;
+    flex-wrap: nowrap;
     background-color: var(--bg-surface-alt);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: 11px;
     padding: 4px;
     gap: 4px;
 }
@@ -30,9 +31,10 @@
     background: transparent;
     color: var(--text-secondary);
     padding: 7px 14px;
-    border-radius: 9px;
-    font-size: 0.88rem;
+    border-radius: 8px;
+    font-size: 0.87rem;
     font-weight: 600;
+    white-space: nowrap;
     transition: all 0.2s ease;
 }
 
@@ -47,22 +49,7 @@
     box-shadow: 0 3px 10px rgba(29, 53, 109, 0.22);
 }
 
-/* Nút Xuất Excel đồng bộ semantic success của style.css */
-.btn-excel-brand {
-    background-color: var(--status-success-bg);
-    color: var(--status-success);
-    border: 1px solid var(--status-success-border);
-    border-radius: 10px;
-    transition: all 0.2s ease;
-}
-
-.btn-excel-brand:hover {
-    background-color: var(--status-success);
-    color: #FFFFFF;
-    border-color: var(--status-success);
-}
-
-/* 4 Thẻ chỉ số (Metric Tiles) dùng 4 tông màu thương hiệu AVES */
+/* 4 Thẻ chỉ số (Metric Tiles) */
 .metric-tile {
     color: #FFFFFF;
     position: relative;
@@ -125,22 +112,68 @@
     height: 330px;
 }
 
-.chart-doughnut-box {
-    max-width: 320px;
-    height: 310px;
-}
-
 .chart-wide-box {
-    height: 300px;
+    height: 295px;
 }
 
-/* Nhãn xu hướng & cảnh báo */
+/* ==========================================================================
+   BẢNG ĐỒNG BỘ MÀU VỚI TRANG HỌC BẠ / DANH SÁCH LỚP
+   ========================================================================== */
+.aves-navy-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    background-color: var(--bg-surface);
+}
+
+.aves-navy-table thead tr {
+    background-color: #1D356D;
+}
+
+.aves-navy-table thead th {
+    background-color: #1D356D !important;
+    color: #FFFFFF !important;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    padding: 13px 14px;
+    border-bottom: none;
+    border-right: 1px solid rgba(255, 255, 255, 0.14);
+    white-space: nowrap;
+}
+
+.aves-navy-table thead th:last-child {
+    border-right: none;
+}
+
+.aves-navy-table tbody td {
+    padding: 13px 14px;
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    background-color: var(--bg-surface);
+    border-bottom: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+}
+
+.aves-navy-table tbody td:last-child {
+    border-right: none;
+}
+
+.aves-navy-table tbody tr:hover td {
+    background-color: var(--bg-surface-hover);
+}
+
+.aves-navy-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Nhãn trạng thái & cảnh báo */
 .status-chip {
     display: inline-flex;
     align-items: center;
     padding: 4px 11px;
     border-radius: 999px;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 600;
 }
 
@@ -150,40 +183,107 @@
     border: 1px solid var(--status-success-border);
 }
 
+.chip-warning {
+    background-color: rgba(245, 158, 11, 0.14);
+    color: #B45309;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+[data-bs-theme="dark"] .chip-warning {
+    color: #FBBF24;
+}
+
 .chip-danger {
     background-color: var(--status-danger-bg);
     color: var(--status-danger);
     border: 1px solid var(--status-danger-border);
 }
 
-.row-exceed-threshold {
+.row-exceed-threshold td {
     background-color: var(--status-danger-bg) !important;
 }
 
-/* Tối ưu khi In báo cáo */
-@media print {
-    .sidebar,
-    header.navbar,
-    .no-print {
-        display: none !important;
-    }
+/* ==========================================================================
+   THANH PHÂN TRANG DƯỚI CUỐI BẢNG
+   ========================================================================== */
+.custom-footer-pagination {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    padding: 0.4rem 0.2rem;
+}
 
-    .main-content,
-    .wrapper {
-        overflow: visible !important;
-        height: auto !important;
-        display: block !important;
-    }
+.total-items-label {
+    font-size: 0.88rem;
+    color: var(--text-primary);
+    font-weight: 500;
+}
 
-    body {
-        background-color: #FFFFFF !important;
-    }
+.pagination-nav-cluster {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
 
-    .card,
-    .metric-tile {
-        box-shadow: none !important;
-        break-inside: avoid;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-    }
+.page-numbers-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+}
+
+.page-arrow-btn,
+.page-num-btn {
+    min-width: 32px;
+    height: 32px;
+    padding: 0 7px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: var(--text-primary);
+    font-size: 0.88rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.page-arrow-btn:hover:not(:disabled),
+.page-num-btn:hover:not(.active) {
+    background-color: var(--bg-surface);
+    border-color: var(--border-color);
+}
+
+.page-arrow-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.page-num-btn.active {
+    background-color: var(--bg-surface);
+    border-color: var(--primary);
+    color: var(--primary);
+    font-weight: 700;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+[data-bs-theme="dark"] .page-num-btn.active {
+    border-color: var(--accent);
+    color: #F07AA8;
+}
+
+.page-size-dropdown {
+    width: auto;
+    min-width: 70px;
+    height: 34px;
+    border-radius: 7px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    background-color: var(--bg-surface);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+    cursor: pointer;
 }

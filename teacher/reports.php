@@ -11,14 +11,19 @@ date_default_timezone_set('Asia/Ho_Chi_Minh');
 $ma_gv = $_SESSION['user_id'];
 $base_url = '../';
 
-// Lấy năm học hiện tại
 $sql_nam = "SELECT ma_nam FROM nam_hoc WHERE CURDATE() BETWEEN ngay_bat_dau AND ngay_ket_thuc LIMIT 1";
 $res_nam = mysqli_query($conn, $sql_nam);
 $nam_hoc = ($res_nam && ($r = mysqli_fetch_assoc($res_nam))) ? $r['ma_nam'] : '2026-2027';
 
-// Lấy danh sách lớp GV phụ trách
-$classes = [];
+$chk_lop = mysqli_query($conn, "SELECT 1 FROM lop_hoc WHERE chu_nhiem = '$ma_gv' AND ma_nam = '$nam_hoc' LIMIT 1");
+if (!$chk_lop || mysqli_num_rows($chk_lop) === 0) {
+    $res_latest = mysqli_query($conn, "SELECT ma_nam FROM lop_hoc WHERE chu_nhiem = '$ma_gv' ORDER BY ma_nam DESC LIMIT 1");
+    if ($res_latest && ($r2 = mysqli_fetch_assoc($res_latest))) {
+        $nam_hoc = $r2['ma_nam'];
+    }
+}
 
+$classes = [];
 $sql_cn = "SELECT khoi, ma_nhom_lop, stt, CONCAT(khoi, ma_nhom_lop, stt) AS ten_lop FROM lop_hoc WHERE chu_nhiem = ? AND ma_nam = ?";
 $stmt_cn = mysqli_prepare($conn, $sql_cn);
 mysqli_stmt_bind_param($stmt_cn, "ss", $ma_gv, $nam_hoc);
@@ -49,15 +54,17 @@ include '../includes/header.php';
 <link rel="stylesheet" href="<?= $base_url ?>assets/css/reports.css?v=<?= time() ?>">
 
 <div class="container-fluid py-4 bg-slate-50" id="reportApp" data-mode="single" data-nam-hoc="<?= htmlspecialchars($nam_hoc) ?>">
-
-    <!-- Khối tiêu đề & Thanh công cụ lọc -->
+    <!-- Khối tiêu đề & Thanh công cụ -->
     <div class="card rounded-4 report-header-card mb-4">
         <div class="report-top-strip"></div>
         <div class="card-body p-4">
-            <div class="d-flex flex-column flex-xl-row justify-content-between align-items-xl-center gap-3 mb-4">
-                <h4 class="fw-bold text-navy-dark mb-0">Báo cáo thống kê lớp học</h4>
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+                <div>
+                    <h4 class="fw-bold text-navy-dark mb-1">Thống kê tình hình lớp học</h4>
+                    <!-- <p class="text-muted small mb-0">Theo dõi nhanh phổ đánh giá môn học, học sinh cần hỗ trợ và tình hình chuyên cần</p> -->
+                </div>
 
-                <div class="d-flex flex-wrap align-items-center gap-2 no-print">
+                <div class="d-flex align-items-center flex-nowrap gap-2 flex-shrink-0">
                     <div class="report-segment-control" role="tablist">
                         <button class="segment-btn active" id="tab-academic" data-tab="academic" type="button">
                             Kết quả học tập
@@ -67,13 +74,13 @@ include '../includes/header.php';
                         </button>
                     </div>
 
-                    <a href="report_compare.php" id="btnGoCompare" class="btn btn-navy-bright fw-semibold rounded-3 px-3 py-2">
+                    <a href="report_compare.php" id="btnGoCompare" class="btn btn-navy-bright fw-semibold rounded-3 px-3 py-2 text-nowrap">
                         So sánh 2 học kỳ
                     </a>
                 </div>
             </div>
 
-            <!-- Thanh lọc & Xuất file / In -->
+            <!-- Thanh lọc dữ liệu -->
             <div class="row g-3 align-items-end pt-3 border-top">
                 <div class="col-sm-6 col-lg-3">
                     <label class="form-label small fw-semibold text-navy-dark">Lớp học</label>
@@ -105,32 +112,21 @@ include '../includes/header.php';
                     </select>
                 </div>
 
-                <!-- Ngưỡng nghỉ học (Chỉ hiện ở tab Chuyên cần của GVCN) -->
                 <div class="col-sm-6 col-lg-3 d-none" id="thresholdFilterBox">
                     <label class="form-label small fw-semibold text-navy-dark">Ngưỡng cảnh báo nghỉ (buổi)</label>
                     <div class="input-group">
                         <input type="number" id="inputAbsenceThreshold" class="form-control custom-input" value="3" min="1" max="50">
-                        <button class="btn btn-navy-bright fw-semibold" type="button" id="btnApplyThreshold">Lọc</button>
+                        <button class="btn btn-navy-bright fw-semibold" type="button" id="btnApplyThreshold">Áp dụng</button>
                     </div>
-                </div>
-
-                <div class="col-sm-12 col-lg-4 ms-auto d-flex justify-content-lg-end gap-2 no-print">
-                    <button type="button" id="btnExportExcel" class="btn btn-excel-brand fw-semibold px-3">
-                        Xuất Excel
-                    </button>
-                    <button type="button" id="btnPrintReport" class="btn custom-btn-outline fw-semibold px-3">
-                        In báo cáo
-                    </button>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- ===================================================================== -->
-    <!-- TAB 1: KẾT QUẢ HỌC TẬP THEO HỌC KỲ ĐANG CHỌN                          -->
+    <!-- TAB 1: KẾT QUẢ HỌC TẬP                                                -->
     <!-- ===================================================================== -->
     <div id="sectionAcademic">
-        <!-- 4 Thẻ chỉ số -->
         <div class="row g-3 mb-4">
             <div class="col-sm-6 col-xl-3">
                 <div class="metric-tile tile-primary rounded-4 p-4 h-100">
@@ -148,25 +144,24 @@ include '../includes/header.php';
 
             <div class="col-sm-6 col-xl-3">
                 <div class="metric-tile tile-accent rounded-4 p-4 h-100">
-                    <span class="metric-label">Hoàn thành tốt (T)</span>
+                    <span class="metric-label">Lượt Hoàn thành tốt (T)</span>
                     <h2 class="metric-number mb-0 mt-2" id="kpiExcellentCount">0</h2>
                 </div>
             </div>
 
             <div class="col-sm-6 col-xl-3">
                 <div class="metric-tile tile-highlight rounded-4 p-4 h-100">
-                    <span class="metric-label">Chưa hoàn thành (C)</span>
+                    <span class="metric-label">Lượt Chưa hoàn thành (C)</span>
                     <h2 class="metric-number mb-0 mt-2" id="kpiFailCount">0</h2>
                 </div>
             </div>
         </div>
 
-        <!-- 2 Biểu đồ trực quan -->
         <div class="row g-4">
             <div class="col-lg-7">
                 <div class="card rounded-4 main-card h-100">
                     <div class="card-header p-3">
-                        <h6 class="fw-bold text-navy-dark mb-0">Thống kê kết quả theo môn học (<span class="term-label-text">Học kỳ 1</span>)</h6>
+                        <h6 class="fw-bold text-navy-dark mb-0">Phổ đánh giá theo môn học</h6>
                     </div>
                     <div class="card-body p-4">
                         <div class="chart-box">
@@ -178,44 +173,59 @@ include '../includes/header.php';
 
             <div class="col-lg-5">
                 <div class="card rounded-4 main-card h-100">
-                    <div class="card-header p-3">
-                        <h6 class="fw-bold text-navy-dark mb-0">Tỷ lệ Đạt / Chưa đạt (<span class="term-label-text">Học kỳ 1</span>)</h6>
+                    <div class="card-header p-3 d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold text-navy-dark mb-0">Phân nhóm học lực</h6>
+                        <!-- <span class="badge bg-light text-secondary border small">Tính theo môn học</span> -->
                     </div>
-                    <div class="card-body p-4 d-flex align-items-center justify-content-center">
-                        <div class="chart-box chart-doughnut-box">
-                            <canvas id="chartPassFailRatio"></canvas>
+                    <div class="card-body p-4 d-flex flex-column justify-content-between">
+                        <div id="studentTierSummary" class="mb-3">
+                            <div class="d-flex justify-content-between flex-wrap gap-2 small fw-semibold mb-2">
+                                <span style="color: #0D9488;">Nổi bật: <strong id="tierTopCount">0</strong> HS</span>
+                                <span style="color: #1D356D;">Đạt yêu cầu: <strong id="tierMidCount">0</strong> HS</span>
+                                <span style="color: #C23E73;">Cần hỗ trợ: <strong id="tierSupportCount">0</strong> HS</span>
+                            </div>
+                            <div class="progress rounded-pill" style="height: 12px;">
+                                <div class="progress-bar" id="barTierTop" style="width: 0%; background-color: #10B981;"></div>
+                                <div class="progress-bar" id="barTierMid" style="width: 0%; background-color: #1D356D;"></div>
+                                <div class="progress-bar" id="barTierSupport" style="width: 0%; background-color: #C23E73;"></div>
+                            </div>
+                        </div>
+
+                        <div class="border-top pt-3 flex-grow-1 d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="small fw-bold text-navy-dark">Học sinh cần lưu ý</span>
+                                <!-- <span class="small text-muted">Các môn mức C</span> -->
+                            </div>
+                            <div id="supportStudentList" class="overflow-auto" style="max-height: 215px;">
+                                <div class="text-center text-muted small py-4">Đang tổng hợp dữ liệu...</div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-
-        <!-- Bảng ẩn phục vụ Xuất Excel tổng hợp số liệu theo môn -->
-        <table class="d-none" id="tableSubjectSummaryExport">
-            <thead>
-                <tr>
-                    <th>Môn học</th>
-                    <th>Hoàn thành tốt (T)</th>
-                    <th>Hoàn thành (H)</th>
-                    <th>Chưa hoàn thành (C)</th>
-                    <th>Tổng đánh giá</th>
-                </tr>
-            </thead>
-            <tbody id="tbodySubjectSummaryExport"></tbody>
-        </table>
     </div>
 
     <!-- ===================================================================== -->
-    <!-- TAB 2: THỐNG KÊ CHUYÊN CẦN (CHỈ HIỂN THỊ VỚI GVCN CỦA LỚP)            -->
+    <!-- TAB 2: THỐNG KÊ CHUYÊN CẦN (GVCN)                                     -->
     <!-- ===================================================================== -->
     <div id="sectionAttendance" class="d-none">
-        <div id="absenceAlertBanner" class="alert alert-danger rounded-4 d-none mb-4" role="alert">
-            <strong>Cảnh báo vượt ngưỡng:</strong> Có <span id="alertExceedCount" class="fw-bold">0</span> học sinh nghỉ học từ <span id="alertThresholdVal" class="fw-bold">3</span> buổi trở lên.
+        <!-- Khối tổng hợp nhanh danh sách học sinh nghỉ vượt ngưỡng -->
+        <div id="exceedSummaryCard" class="card rounded-4 main-card border-danger-subtle d-none mb-4">
+            <div class="card-header p-3 d-flex justify-content-between align-items-center" style="background-color: var(--status-danger-bg);">
+                <h6 class="fw-bold mb-0" style="color: var(--status-danger);">
+                    Danh sách học sinh nghỉ vượt ngưỡng (<span id="alertThresholdVal"></span> buổi)
+                </h6>
+                <span class="fw-bold small" style="color: var(--status-danger);"><span id="alertExceedCount">0</span> học sinh</span>
+            </div>
+            <div class="card-body p-3">
+                <div class="row g-2" id="exceedStudentsGrid"></div>
+            </div>
         </div>
 
         <div class="card rounded-4 main-card mb-4">
             <div class="card-header p-3">
-                <h6 class="fw-bold text-navy-dark mb-0">Lịch sử nghỉ học theo tháng</h6>
+                <h6 class="fw-bold text-navy-dark mb-0">Biểu đồ số buổi nghỉ học theo tháng</h6>
             </div>
             <div class="card-body p-4">
                 <div class="chart-box chart-wide-box">
@@ -224,27 +234,51 @@ include '../includes/header.php';
             </div>
         </div>
 
-        <div class="card rounded-4 main-card">
-            <div class="card-header p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <h6 class="fw-bold text-navy-dark mb-0">Thống kê số buổi nghỉ của từng học sinh</h6>
-                <div class="form-check form-switch mb-0 no-print">
-                    <input class="form-check-input" type="checkbox" id="chkOnlyExceedThreshold">
-                    <label class="form-check-label small fw-semibold text-navy-dark" for="chkOnlyExceedThreshold">
-                        Lọc học sinh nghỉ nhiều (vượt ngưỡng)
-                    </label>
+        <div class="card rounded-4 main-card overflow-hidden mb-3">
+            <div class="card-header p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h6 class="fw-bold text-navy-dark mb-0">Chi tiết các buổi nghỉ học của học sinh</h6>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="chkOnlyExceedThreshold">
+                        <label class="form-check-label small fw-semibold text-navy-dark" for="chkOnlyExceedThreshold">
+                            Chỉ hiện học sinh nghỉ vượt ngưỡng
+                        </label>
+                    </div>
+                </div>
+
+                <div class="row g-2 align-items-center">
+                    <div class="col-sm-6 col-md-4">
+                        <input type="text" id="filterAbsenceSearch" class="form-control form-control-sm custom-input" placeholder="Tìm theo họ tên hoặc mã HS...">
+                    </div>
+                    <div class="col-sm-6 col-md-3">
+                        <select id="filterAbsenceType" class="form-select form-select-sm custom-input">
+                            <option value="ALL">Loại nghỉ: Tất cả</option>
+                            <option value="CO_PHEP">Nghỉ có phép</option>
+                            <option value="KHONG_PHEP">Nghỉ không phép</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-12 col-md-3">
+                        <select id="filterAbsenceMonth" class="form-select form-select-sm custom-input">
+                            <option value="ALL">Tháng nghỉ: Tất cả</option>
+                            <?php for ($m = 1; $m <= 12; $m++): ?>
+                                <option value="<?= $m ?>">Tháng <?= $m ?></option>
+                            <?php endfor; ?>
+                        </select>
+                    </div>
                 </div>
             </div>
+
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table align-middle custom-sys-table mb-0" id="tableAttendanceStat">
-                        <thead class="table-navy-custom">
+                    <table class="table align-middle aves-navy-table mb-0" id="tableAttendanceStat">
+                        <thead>
                             <tr>
-                                <th class="text-center" width="14%">Mã HS</th>
-                                <th class="text-start" width="24%">Họ và tên</th>
-                                <th class="text-center" width="12%">Có phép</th>
-                                <th class="text-center" width="12%">Không phép</th>
-                                <th class="text-center" width="12%">Tổng nghỉ</th>
-                                <th class="text-start" width="26%">Lịch sử ngày nghỉ</th>
+                                <th class="text-center" width="8%">STT</th>
+                                <th class="text-center" width="16%">MÃ HỌC SINH</th>
+                                <th class="text-start" width="26%">HỌ VÀ TÊN</th>
+                                <th class="text-center" width="16%">NGÀY NGHỈ</th>
+                                <th class="text-center" width="18%">LOẠI NGHỈ</th>
+                                <th class="text-center" width="16%">TỔNG NGHỈ</th>
                             </tr>
                         </thead>
                         <tbody id="tbodyAttendanceStat">
@@ -254,8 +288,25 @@ include '../includes/header.php';
                 </div>
             </div>
         </div>
-    </div>
 
+        <div class="custom-footer-pagination" id="absencePaginationBar">
+            <span class="total-items-label" id="absenceTotalLabel">Tổng số 0 mục</span>
+            <div class="pagination-nav-cluster">
+                <button type="button" class="page-arrow-btn" id="btnAbsPrev" title="Trang trước">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+                <div class="page-numbers-wrap" id="absPageNumbers"></div>
+                <button type="button" class="page-arrow-btn" id="btnAbsNext" title="Trang sau">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </button>
+            </div>
+            <select id="selectAbsPageSize" class="form-select form-select-sm page-size-dropdown" title="Số dòng mỗi trang">
+                <option value="10" selected>10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+            </select>
+        </div>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>

@@ -63,19 +63,15 @@ if (!$lop_info) {
     sendJson(['status' => 'error', 'message' => 'Bạn không có quyền xem hồ sơ học sinh này.']);
 }
 
-// 2. Thông tin cá nhân + Địa chỉ thường trú
+// 2. Thông tin cá nhân + Đầy đủ các loại địa chỉ
 $sql_info = "
     SELECT nd.ma_nguoi_dung, nd.ho, nd.ten, nd.ngay_sinh, nd.gioi_tinh, nd.so_cccd, nd.sdt, nd.email, nd.anh_dai_dien,
-           dt.ten_dan_toc, qt.ten_quoc_tich, dtr.ten_diem,
-           dc.so_nha_ten_duong, xp.ten_xa_phuong, tt.ten_tinh_thanh
+           dt.ten_dan_toc, qt.ten_quoc_tich, dtr.ten_diem
     FROM nguoi_dung nd
     LEFT JOIN hoc_sinh hs ON nd.ma_nguoi_dung = hs.ma_nguoi_dung
     LEFT JOIN dan_toc dt ON nd.ma_dan_toc = dt.ma_dan_toc
     LEFT JOIN quoc_tich qt ON nd.ma_quoc_tich = qt.ma_quoc_tich
     LEFT JOIN diem_truong dtr ON hs.ma_diem_truong = dtr.ma_diem_truong
-    LEFT JOIN dia_chi_chi_tiet dc ON nd.ma_nguoi_dung = dc.ma_nguoi_dung AND dc.ma_loai_dia_chi = 'LDC001'
-    LEFT JOIN xa_phuong xp ON dc.ma_xa_phuong = xp.ma_xa_phuong
-    LEFT JOIN tinh_thanh tt ON dc.ma_tinh_thanh = tt.ma_tinh_thanh
     WHERE nd.ma_nguoi_dung = ?
     LIMIT 1
 ";
@@ -87,27 +83,52 @@ mysqli_stmt_bind_param($stmt_info, "s", $ma_hs);
 mysqli_stmt_execute($stmt_info);
 $profile = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_info)) ?: [];
 
-$dia_chi_parts = array_filter([
-    $profile['so_nha_ten_duong'] ?? '',
-    $profile['ten_xa_phuong'] ?? '',
-    $profile['ten_tinh_thanh'] ?? ''
-]);
+// Truy vấn tất cả loại địa chỉ (không trả về mã loại địa chỉ)
+$sql_dc_all = "
+    SELECT ldc.ten_loai_dia_chi, dc.so_nha_ten_duong, xp.ten_xa_phuong, tt.ten_tinh_thanh
+    FROM loai_dia_chi ldc
+    LEFT JOIN dia_chi_chi_tiet dc ON ldc.ma_loai_dia_chi = dc.ma_loai_dia_chi AND dc.ma_nguoi_dung = ?
+    LEFT JOIN xa_phuong xp ON dc.ma_xa_phuong = xp.ma_xa_phuong
+    LEFT JOIN tinh_thanh tt ON dc.ma_tinh_thanh = tt.ma_tinh_thanh
+    ORDER BY ldc.ma_loai_dia_chi ASC
+";
+$stmt_dc_all = mysqli_prepare($conn, $sql_dc_all);
+mysqli_stmt_bind_param($stmt_dc_all, "s", $ma_hs);
+mysqli_stmt_execute($stmt_dc_all);
+$res_dc_all = mysqli_stmt_get_result($stmt_dc_all);
+
+$danh_sach_dia_chi = [];
+$dia_chi_lines = [];
+while ($r_dc = mysqli_fetch_assoc($res_dc_all)) {
+    $parts = array_filter([
+        $r_dc['so_nha_ten_duong'] ?? '',
+        $r_dc['ten_xa_phuong'] ?? '',
+        $r_dc['ten_tinh_thanh'] ?? ''
+    ]);
+    $text_dc = !empty($parts) ? implode(', ', $parts) : 'Chưa cập nhật';
+    $danh_sach_dia_chi[] = [
+        'ten_loai' => $r_dc['ten_loai_dia_chi'],
+        'dia_chi'  => $text_dc
+    ];
+    $dia_chi_lines[] = $r_dc['ten_loai_dia_chi'] . ': ' . $text_dc;
+}
 
 $personal = [
-    'ma_hs'        => $profile['ma_nguoi_dung'] ?? $ma_hs,
-    'ho_ten'       => trim(($profile['ho'] ?? '') . ' ' . ($profile['ten'] ?? '')),
-    'ngay_sinh'    => !empty($profile['ngay_sinh']) ? date('d/m/Y', strtotime($profile['ngay_sinh'])) : '---',
-    'gioi_tinh'    => $profile['gioi_tinh'] ?? '---',
-    'so_cccd'      => $profile['so_cccd'] ?? '---',
-    'sdt'          => $profile['sdt'] ?? '---',
-    'email'        => $profile['email'] ?? '---',
-    'dan_toc'      => $profile['ten_dan_toc'] ?? '---',
-    'quoc_tich'    => $profile['ten_quoc_tich'] ?? '---',
-    'diem_truong'  => $profile['ten_diem'] ?? '---',
-    'ten_lop'      => $lop_info['ten_lop'],
-    'ngay_vao_lop' => !empty($lop_info['ngay_vao_lop']) ? date('d/m/Y', strtotime($lop_info['ngay_vao_lop'])) : '---',
-    'dia_chi'      => !empty($dia_chi_parts) ? implode(', ', $dia_chi_parts) : '---',
-    'anh_dai_dien' => $profile['anh_dai_dien'] ?? ''
+    'ma_hs'             => $profile['ma_nguoi_dung'] ?? $ma_hs,
+    'ho_ten'            => trim(($profile['ho'] ?? '') . ' ' . ($profile['ten'] ?? '')),
+    'ngay_sinh'         => !empty($profile['ngay_sinh']) ? date('d/m/Y', strtotime($profile['ngay_sinh'])) : '---',
+    'gioi_tinh'         => $profile['gioi_tinh'] ?? '---',
+    'so_cccd'           => $profile['so_cccd'] ?? '---',
+    'sdt'               => $profile['sdt'] ?? '---',
+    'email'             => $profile['email'] ?? '---',
+    'dan_toc'           => $profile['ten_dan_toc'] ?? '---',
+    'quoc_tich'         => $profile['ten_quoc_tich'] ?? '---',
+    'diem_truong'       => $profile['ten_diem'] ?? '---',
+    'ten_lop'           => $lop_info['ten_lop'],
+    'ngay_vao_lop'      => !empty($lop_info['ngay_vao_lop']) ? date('d/m/Y', strtotime($lop_info['ngay_vao_lop'])) : '---',
+    'dia_chi'           => !empty($dia_chi_lines) ? implode(' | ', $dia_chi_lines) : '---',
+    'danh_sach_dia_chi' => $danh_sach_dia_chi,
+    'anh_dai_dien'      => $profile['anh_dai_dien'] ?? ''
 ];
 
 // 3. Kết quả học tập các môn & Đối chiếu qua các học kỳ

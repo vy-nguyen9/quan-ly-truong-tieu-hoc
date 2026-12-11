@@ -61,20 +61,18 @@ foreach ($enrolledRows as $er) {
     }
 }
 
-// 1. THÔNG TIN NHẬN DIỆN & LÝ LỊCH CÁ NHÂN
+// =========================================================================
+// 1. THÔNG TIN NHẬN DIỆN & LÝ LỊCH CÁ NHÂN + TẤT CẢ LOẠI ĐỊA CHỈ
+// =========================================================================
 $sql_profile = "
     SELECT nd.ma_nguoi_dung, nd.ho, nd.ten, nd.ngay_sinh, nd.gioi_tinh, nd.so_cccd,
            nd.sdt, nd.email, nd.anh_dai_dien,
-           dt.ten_dan_toc, qt.ten_quoc_tich, dtr.ten_diem,
-           dc.so_nha_ten_duong, xp.ten_xa_phuong, tt.ten_tinh_thanh
+           dt.ten_dan_toc, qt.ten_quoc_tich, dtr.ten_diem
     FROM nguoi_dung nd
     JOIN hoc_sinh hs ON nd.ma_nguoi_dung = hs.ma_nguoi_dung
     LEFT JOIN dan_toc dt ON nd.ma_dan_toc = dt.ma_dan_toc
     LEFT JOIN quoc_tich qt ON nd.ma_quoc_tich = qt.ma_quoc_tich
     LEFT JOIN diem_truong dtr ON hs.ma_diem_truong = dtr.ma_diem_truong
-    LEFT JOIN dia_chi_chi_tiet dc ON nd.ma_nguoi_dung = dc.ma_nguoi_dung AND dc.ma_loai_dia_chi = 'LDC001'
-    LEFT JOIN xa_phuong xp ON dc.ma_xa_phuong = xp.ma_xa_phuong
-    LEFT JOIN tinh_thanh tt ON dc.ma_tinh_thanh = tt.ma_tinh_thanh
     WHERE nd.ma_nguoi_dung = ?
     LIMIT 1
 ";
@@ -88,121 +86,36 @@ $partsName = explode(' ', $fullName);
 $initials = mb_strtoupper(mb_substr(end($partsName), 0, 1, 'UTF-8'), 'UTF-8');
 $avatarUrl = !empty($student['anh_dai_dien']) ? ($base_url . ltrim($student['anh_dai_dien'], '/')) : '';
 
-$addressParts = array_filter([
-    $student['so_nha_ten_duong'] ?? '',
-    $student['ten_xa_phuong'] ?? '',
-    $student['ten_tinh_thanh'] ?? ''
-]);
-$fullAddress = !empty($addressParts) ? implode(', ', $addressParts) : 'Chưa cập nhật địa chỉ';
-
-// 2. KẾT QUẢ HỌC TẬP CÁC MÔN (Lấy toàn bộ môn của lớp trong TKB + danh_gia_mon_hoc để phân biệt môn chưa nhập điểm)
-$sql_subjects = "
-    SELECT DISTINCT mh.ma_mon, mh.ten_mon
-    FROM mon_hoc mh
-    WHERE mh.ma_mon IN (
-        SELECT DISTINCT ma_mon_hoc FROM thoi_khoa_bieu
-        WHERE ma_nam = ? AND khoi = ? AND ma_nhom_lop = ? AND stt = ?
-        UNION
-        SELECT DISTINCT ma_mon_hoc FROM danh_gia_mon_hoc
-        WHERE ma_hoc_sinh = ? AND ma_nam = ?
-    )
-    ORDER BY mh.ten_mon ASC
+// Lấy đầy đủ tất cả loại địa chỉ (không hiển thị mã loại địa chỉ)
+$sql_all_dc = "
+    SELECT ldc.ten_loai_dia_chi, dc.so_nha_ten_duong, xp.ten_xa_phuong, tt.ten_tinh_thanh
+    FROM loai_dia_chi ldc
+    LEFT JOIN dia_chi_chi_tiet dc ON ldc.ma_loai_dia_chi = dc.ma_loai_dia_chi AND dc.ma_nguoi_dung = ?
+    LEFT JOIN xa_phuong xp ON dc.ma_xa_phuong = xp.ma_xa_phuong
+    LEFT JOIN tinh_thanh tt ON dc.ma_tinh_thanh = tt.ma_tinh_thanh
+    ORDER BY ldc.ma_loai_dia_chi ASC
 ";
-$stmt_sub = mysqli_prepare($conn, $sql_subjects);
-mysqli_stmt_bind_param(
-    $stmt_sub,
-    "sisiss",
-    $selectedYear,
-    $currentClass['khoi'],
-    $currentClass['ma_nhom_lop'],
-    $currentClass['stt'],
-    $ma_hs,
-    $selectedYear
-);
-mysqli_stmt_execute($stmt_sub);
-$subjectList = mysqli_fetch_all(mysqli_stmt_get_result($stmt_sub), MYSQLI_ASSOC);
+$stmt_all_dc = mysqli_prepare($conn, $sql_all_dc);
+mysqli_stmt_bind_param($stmt_all_dc, "s", $ma_hs);
+mysqli_stmt_execute($stmt_all_dc);
+$res_all_dc = mysqli_stmt_get_result($stmt_all_dc);
 
-// Lấy điểm đánh giá của học sinh trong năm học đang chọn (cả HK1 và HK2)
-$sql_grades = "
-    SELECT ma_mon_hoc, hoc_ky, diem_giua_ky, muc_dat_giua_ky, nhan_xet_giua_ky,
-           diem_cuoi_ky, muc_dat_cuoi_ky, nhan_xet_cuoi_ky, hinh_thuc_danh_gia
-    FROM danh_gia_mon_hoc
-    WHERE ma_hoc_sinh = ? AND ma_nam = ?
-";
-$stmt_gr = mysqli_prepare($conn, $sql_grades);
-mysqli_stmt_bind_param($stmt_gr, "ss", $ma_hs, $selectedYear);
-mysqli_stmt_execute($stmt_gr);
-$gradeRows = mysqli_fetch_all(mysqli_stmt_get_result($stmt_gr), MYSQLI_ASSOC);
-
-$gradesBySubject = [];
-foreach ($gradeRows as $gr) {
-    $hk = strtoupper(trim($gr['hoc_ky']));
-    $gradesBySubject[$gr['ma_mon_hoc']][$hk] = $gr;
+$allAddresses = [];
+while ($rowDc = mysqli_fetch_assoc($res_all_dc)) {
+    $parts = array_filter([
+        $rowDc['so_nha_ten_duong'] ?? '',
+        $rowDc['ten_xa_phuong'] ?? '',
+        $rowDc['ten_tinh_thanh'] ?? ''
+    ]);
+    $allAddresses[] = [
+        'ten_loai' => $rowDc['ten_loai_dia_chi'],
+        'gia_tri'  => !empty($parts) ? implode(', ', $parts) : 'Chưa cập nhật'
+    ];
 }
 
-// 3. ĐÁNH GIÁ PHẨM CHẤT & NĂNG LỰC (Tận dụng dữ liệu thực tế nếu bảng tồn tại)
-$pcnlGroups = ['pham_chat' => [], 'nang_luc' => [], 'khac' => []];
-$hasPcnlData = false;
-
-$chkPcnl = mysqli_query($conn, "SHOW TABLES LIKE 'danh_gia_pcnl'");
-if ($chkPcnl && mysqli_num_rows($chkPcnl) > 0) {
-    // Dò bảng danh mục tiêu chí nếu có
-    $tcMeta = [];
-    $chkTc = mysqli_query($conn, "SHOW TABLES LIKE 'tieu_chi_pcnl'");
-    if ($chkTc && mysqli_num_rows($chkTc) > 0) {
-        $resTc = mysqli_query($conn, "SELECT * FROM tieu_chi_pcnl");
-        while ($tc = mysqli_fetch_assoc($resTc)) {
-            $code = $tc['ma_tieu_chi'] ?? ($tc['ma_pcnl'] ?? null);
-            if ($code) {
-                $tcMeta[$code] = [
-                    'ten'  => $tc['ten_tieu_chi'] ?? ($tc['ten_pcnl'] ?? $code),
-                    'nhom' => mb_strtolower($tc['loai'] ?? ($tc['nhom'] ?? ''))
-                ];
-            }
-        }
-    }
-
-    $sql_pcnl = "SELECT * FROM danh_gia_pcnl WHERE ma_hoc_sinh = ? AND ma_nam = ?";
-    $stmt_pcnl = @mysqli_prepare($conn, $sql_pcnl);
-    if ($stmt_pcnl) {
-        mysqli_stmt_bind_param($stmt_pcnl, "ss", $ma_hs, $selectedYear);
-        mysqli_stmt_execute($stmt_pcnl);
-        $rowsPcnl = mysqli_fetch_all(mysqli_stmt_get_result($stmt_pcnl), MYSQLI_ASSOC);
-
-        $groupedItems = [];
-        foreach ($rowsPcnl as $p) {
-            $hasPcnlData = true;
-            $code = $p['ma_tieu_chi'] ?? ($p['ma_pcnl'] ?? ($p['ten_tieu_chi'] ?? 'TC'));
-            $hk = strtoupper(trim($p['hoc_ky'] ?? 'HK1'));
-            if (!isset($groupedItems[$code])) {
-                $groupedItems[$code] = [
-                    'ten'  => $tcMeta[$code]['ten'] ?? $code,
-                    'nhom' => $tcMeta[$code]['nhom'] ?? '',
-                    'HK1'  => null,
-                    'HK2'  => null
-                ];
-            }
-            $groupedItems[$code][$hk] = [
-                'muc_gk'   => $p['muc_dat_giua_ky'] ?? ($p['giua_ky'] ?? null),
-                'muc_ck'   => $p['muc_dat_cuoi_ky'] ?? ($p['muc_dat'] ?? ($p['xep_loai'] ?? null)),
-                'nhan_xet' => $p['nhan_xet_cuoi_ky'] ?? ($p['nhan_xet'] ?? '')
-            ];
-        }
-
-        foreach ($groupedItems as $item) {
-            $nhomText = $item['nhom'] . ' ' . mb_strtolower($item['ten']);
-            if (str_contains($nhomText, 'phẩm chất') || str_contains($nhomText, 'pham chat') || str_contains($nhomText, 'yêu nước') || str_contains($nhomText, 'nhân ái') || str_contains($nhomText, 'chăm chỉ') || str_contains($nhomText, 'trung thực') || str_contains($nhomText, 'trách nhiệm')) {
-                $pcnlGroups['pham_chat'][] = $item;
-            } elseif (str_contains($nhomText, 'năng lực') || str_contains($nhomText, 'nang luc') || str_contains($nhomText, 'tự chủ') || str_contains($nhomText, 'giao tiếp') || str_contains($nhomText, 'giải quyết')) {
-                $pcnlGroups['nang_luc'][] = $item;
-            } else {
-                $pcnlGroups['khac'][] = $item;
-            }
-        }
-    }
-}
-
-// 4. LỊCH SỬ ĐIỂM DANH & CHUYÊN CẦN (Tự động dò đúng tên cột trong bảng diem_danh)
+// =========================================================================
+// 2. LỊCH SỬ ĐIỂM DANH & CHUYÊN CẦN
+// =========================================================================
 $attSummary = ['co_mat' => 0, 'co_phep' => 0, 'khong_phep' => 0, 'tong_vang' => 0];
 $attHistory = [];
 $hasAttendanceTable = false;
@@ -211,7 +124,6 @@ $chkDd = mysqli_query($conn, "SHOW TABLES LIKE 'diem_danh'");
 if ($chkDd && mysqli_num_rows($chkDd) > 0) {
     $hasAttendanceTable = true;
 
-    // Đọc danh sách cột thực tế của bảng diem_danh
     $ddCols = [];
     $resCols = mysqli_query($conn, "SHOW COLUMNS FROM `diem_danh`");
     if ($resCols) {
@@ -220,7 +132,6 @@ if ($chkDd && mysqli_num_rows($chkDd) > 0) {
         }
     }
 
-    // Tìm đúng tên cột ngày, trạng thái, ghi chú và năm học
     $colDate = null;
     foreach (['ngay_diem_danh', 'ngay_hoc', 'ngay', 'ngay_nghi', 'thoi_gian', 'created_at'] as $cand) {
         if (in_array($cand, $ddCols, true)) {
@@ -300,6 +211,210 @@ if ($chkDd && mysqli_num_rows($chkDd) > 0) {
         }
     }
 }
+
+// =========================================================================
+// 3. KẾT QUẢ HỌC TẬP CÁC MÔN
+// =========================================================================
+// Lấy thêm thông tin hình thức đánh giá của bảng mon_hoc nếu có
+$mhCols = [];
+$resMhCols = mysqli_query($conn, "SHOW COLUMNS FROM `mon_hoc`");
+if ($resMhCols) {
+    while ($c = mysqli_fetch_assoc($resMhCols)) {
+        $mhCols[] = $c['Field'];
+    }
+}
+$selMhEval = in_array('hinh_thuc_danh_gia', $mhCols, true)
+    ? "mh.hinh_thuc_danh_gia AS mh_hinh_thuc"
+    : (in_array('loai_danh_gia', $mhCols, true) ? "mh.loai_danh_gia AS mh_hinh_thuc" : "'' AS mh_hinh_thuc");
+
+$sql_subjects = "
+    SELECT DISTINCT mh.ma_mon, mh.ten_mon, $selMhEval
+    FROM mon_hoc mh
+    WHERE mh.ma_mon IN (
+        SELECT DISTINCT ma_mon_hoc FROM thoi_khoa_bieu
+        WHERE ma_nam = ? AND khoi = ? AND ma_nhom_lop = ? AND stt = ?
+        UNION
+        SELECT DISTINCT ma_mon_hoc FROM danh_gia_mon_hoc
+        WHERE ma_hoc_sinh = ? AND ma_nam = ?
+    )
+    ORDER BY mh.ten_mon ASC
+";
+$stmt_sub = mysqli_prepare($conn, $sql_subjects);
+mysqli_stmt_bind_param(
+    $stmt_sub,
+    "sisiss",
+    $selectedYear,
+    $currentClass['khoi'],
+    $currentClass['ma_nhom_lop'],
+    $currentClass['stt'],
+    $ma_hs,
+    $selectedYear
+);
+mysqli_stmt_execute($stmt_sub);
+$subjectList = mysqli_fetch_all(mysqli_stmt_get_result($stmt_sub), MYSQLI_ASSOC);
+
+$sql_grades = "
+    SELECT ma_mon_hoc, hoc_ky, diem_giua_ky, muc_dat_giua_ky, nhan_xet_giua_ky,
+           diem_cuoi_ky, muc_dat_cuoi_ky, nhan_xet_cuoi_ky, hinh_thuc_danh_gia
+    FROM danh_gia_mon_hoc
+    WHERE ma_hoc_sinh = ? AND ma_nam = ?
+";
+$stmt_gr = mysqli_prepare($conn, $sql_grades);
+mysqli_stmt_bind_param($stmt_gr, "ss", $ma_hs, $selectedYear);
+mysqli_stmt_execute($stmt_gr);
+$gradeRows = mysqli_fetch_all(mysqli_stmt_get_result($stmt_gr), MYSQLI_ASSOC);
+
+$gradesBySubject = [];
+foreach ($gradeRows as $gr) {
+    $hk = strtoupper(trim($gr['hoc_ky']));
+    $gradesBySubject[$gr['ma_mon_hoc']][$hk] = $gr;
+}
+
+// Hàm kiểm tra môn học có cần nhập điểm thi hay chỉ đánh giá bằng nhận xét
+function isCommentOnlySubject(string $tenMon, string $htDg = ''): bool
+{
+    $evalLow = mb_strtolower(trim($htDg), 'UTF-8');
+    if ($evalLow !== '') {
+        if (str_contains($evalLow, 'nhận xét') || str_contains($evalLow, 'nhan xet') || $evalLow === 'nx') {
+            return true;
+        }
+        if (str_contains($evalLow, 'điểm') || str_contains($evalLow, 'diem')) {
+            return false;
+        }
+    }
+
+    // Các môn đánh giá bằng nhận xét theo chương trình Tiểu học (TT27)
+    $nameLow = mb_strtolower(trim($tenMon), 'UTF-8');
+    $commentKeywords = [
+        'âm nhạc',
+        'mĩ thuật',
+        'mỹ thuật',
+        'đạo đức',
+        'giáo dục thể chất',
+        'thể dục',
+        'hoạt động trải nghiệm',
+        'tự nhiên và xã hội',
+        'thủ công',
+        'kĩ thuật',
+        'kỹ thuật'
+    ];
+    foreach ($commentKeywords as $kw) {
+        if (str_contains($nameLow, $kw)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// =========================================================================
+// 4. ĐÁNH GIÁ PHẨM CHẤT & NĂNG LỰC (CHIA 2 CỘT: PHẨM CHẤT | NĂNG LỰC)
+// =========================================================================
+$pcnlGroups = ['pham_chat' => [], 'nang_luc' => []];
+$hasPcnlData = false;
+
+// Bảng ánh xạ chuẩn tên Phẩm chất & Năng lực Tiểu học (phòng trường hợp CSDL chỉ lưu mã PC01.. / NL01..)
+$defaultPcnlCatalog = [
+    'PC01' => ['ten' => 'Yêu nước', 'nhom' => 'pham_chat'],
+    'PC02' => ['ten' => 'Nhân ái', 'nhom' => 'pham_chat'],
+    'PC03' => ['ten' => 'Chăm chỉ', 'nhom' => 'pham_chat'],
+    'PC04' => ['ten' => 'Trung thực', 'nhom' => 'pham_chat'],
+    'PC05' => ['ten' => 'Trách nhiệm', 'nhom' => 'pham_chat'],
+    'NL01' => ['ten' => 'Tự chủ và tự học', 'nhom' => 'nang_luc'],
+    'NL02' => ['ten' => 'Giao tiếp và hợp tác', 'nhom' => 'nang_luc'],
+    'NL03' => ['ten' => 'Giải quyết vấn đề và sáng tạo', 'nhom' => 'nang_luc'],
+    'NL04' => ['ten' => 'Năng lực ngôn ngữ', 'nhom' => 'nang_luc'],
+    'NL05' => ['ten' => 'Năng lực tính toán', 'nhom' => 'nang_luc'],
+    'NL06' => ['ten' => 'Năng lực khoa học', 'nhom' => 'nang_luc'],
+    'NL07' => ['ten' => 'Năng lực công nghệ', 'nhom' => 'nang_luc'],
+    'NL08' => ['ten' => 'Năng lực tin học', 'nhom' => 'nang_luc'],
+    'NL09' => ['ten' => 'Năng lực thẩm mĩ', 'nhom' => 'nang_luc'],
+    'NL10' => ['ten' => 'Năng lực thể chất', 'nhom' => 'nang_luc'],
+];
+
+$chkPcnl = mysqli_query($conn, "SHOW TABLES LIKE 'danh_gia_pcnl'");
+if ($chkPcnl && mysqli_num_rows($chkPcnl) > 0) {
+    // Dò tất cả các tên bảng danh mục tiêu chí có thể có trong CSDL
+    $tcMeta = [];
+    foreach (['tieu_chi_pcnl', 'pham_chat_nang_luc', 'danh_muc_pcnl', 'tieu_chi_danh_gia'] as $refTable) {
+        $chkTc = mysqli_query($conn, "SHOW TABLES LIKE '$refTable'");
+        if ($chkTc && mysqli_num_rows($chkTc) > 0) {
+            $resTc = mysqli_query($conn, "SELECT * FROM `$refTable`");
+            if ($resTc) {
+                while ($tc = mysqli_fetch_assoc($resTc)) {
+                    $code = strtoupper(trim((string)($tc['ma_tieu_chi'] ?? ($tc['ma_pcnl'] ?? ($tc['ma_danh_gia'] ?? ($tc['id'] ?? ''))))));
+                    if ($code !== '') {
+                        $ten = trim((string)($tc['ten_tieu_chi'] ?? ($tc['ten_pcnl'] ?? ($tc['ten_danh_gia'] ?? ($tc['noi_dung'] ?? '')))));
+                        $nhom = mb_strtolower(trim((string)($tc['loai'] ?? ($tc['nhom'] ?? ($tc['loai_tieu_chi'] ?? '')))));
+                        $tcMeta[$code] = [
+                            'ten'  => $ten !== '' ? $ten : ($defaultPcnlCatalog[$code]['ten'] ?? $code),
+                            'nhom' => $nhom
+                        ];
+                    }
+                }
+            }
+        }
+    }
+
+    $sql_pcnl = "SELECT * FROM danh_gia_pcnl WHERE ma_hoc_sinh = ? AND ma_nam = ?";
+    $stmt_pcnl = @mysqli_prepare($conn, $sql_pcnl);
+    if ($stmt_pcnl) {
+        mysqli_stmt_bind_param($stmt_pcnl, "ss", $ma_hs, $selectedYear);
+        mysqli_stmt_execute($stmt_pcnl);
+        $rowsPcnl = mysqli_fetch_all(mysqli_stmt_get_result($stmt_pcnl), MYSQLI_ASSOC);
+
+        $groupedItems = [];
+        foreach ($rowsPcnl as $p) {
+            $hasPcnlData = true;
+            $rawCode = strtoupper(trim((string)($p['ma_tieu_chi'] ?? ($p['ma_pcnl'] ?? ($p['ma_danh_gia'] ?? '')))));
+            $directName = trim((string)($p['ten_tieu_chi'] ?? ($p['ten_pcnl'] ?? '')));
+            $key = $rawCode !== '' ? $rawCode : ($directName !== '' ? $directName : 'TC');
+            $hk = strtoupper(trim($p['hoc_ky'] ?? 'HK1'));
+
+            // Ưu tiên lấy tên đầy đủ: Cột tên trực tiếp -> Bảng danh mục -> Bảng ánh xạ chuẩn -> Mã
+            $resolvedName = $directName !== ''
+                ? $directName
+                : ($tcMeta[$key]['ten'] ?? ($defaultPcnlCatalog[$key]['ten'] ?? $key));
+
+            $resolvedGroup = $tcMeta[$key]['nhom'] ?? ($defaultPcnlCatalog[$key]['nhom'] ?? '');
+
+            if (!isset($groupedItems[$key])) {
+                $groupedItems[$key] = [
+                    'code' => $key,
+                    'ten'  => $resolvedName,
+                    'nhom' => $resolvedGroup,
+                    'HK1'  => null,
+                    'HK2'  => null
+                ];
+            }
+            $groupedItems[$key][$hk] = [
+                'muc_gk'   => $p['muc_dat_giua_ky'] ?? ($p['giua_ky'] ?? null),
+                'muc_ck'   => $p['muc_dat_cuoi_ky'] ?? ($p['muc_dat'] ?? ($p['xep_loai'] ?? null)),
+                'nhan_xet' => $p['nhan_xet_cuoi_ky'] ?? ($p['nhan_xet'] ?? '')
+            ];
+        }
+
+        foreach ($groupedItems as $item) {
+            $codeUp = $item['code'];
+            $nhomText = $item['nhom'] . ' ' . mb_strtolower($item['ten']);
+
+            if (
+                str_starts_with($codeUp, 'PC') ||
+                str_contains($nhomText, 'pham_chat') ||
+                str_contains($nhomText, 'phẩm chất') ||
+                str_contains($nhomText, 'pham chat') ||
+                str_contains($nhomText, 'yêu nước') ||
+                str_contains($nhomText, 'nhân ái') ||
+                str_contains($nhomText, 'chăm chỉ') ||
+                str_contains($nhomText, 'trung thực') ||
+                str_contains($nhomText, 'trách nhiệm')
+            ) {
+                $pcnlGroups['pham_chat'][] = $item;
+            } else {
+                $pcnlGroups['nang_luc'][] = $item;
+            }
+        }
+    }
+}
 ?>
 
 <?php include '../includes/header.php'; ?>
@@ -338,13 +453,6 @@ if ($chkDd && mysqli_num_rows($chkDd) > 0) {
             </div>
 
             <div class="dossier-identity-column">
-                <div class="dossier-kicker">
-                    <span>HỒ SƠ HỌC SINH</span>
-                    <span>&bull;</span>
-                    <span>LỚP <?= htmlspecialchars($currentClass['ten_lop']) ?></span>
-                    <span>&bull;</span>
-                    <span>NĂM HỌC <?= htmlspecialchars($selectedYear) ?></span>
-                </div>
                 <h1 class="dossier-student-name"><?= htmlspecialchars($fullName) ?></h1>
 
                 <div class="dossier-meta-grid mt-3">
@@ -365,9 +473,15 @@ if ($chkDd && mysqli_num_rows($chkDd) > 0) {
                         <span class="meta-val"><?= !empty($student['so_cccd']) ? htmlspecialchars($student['so_cccd']) : 'Chưa cập nhật' ?></span>
                     </div>
                     <div class="meta-pair">
-                        <span class="meta-key">Dân tộc / Quốc tịch</span>
+                        <span class="meta-key">Dân tộc</span>
                         <span class="meta-val">
-                            <?= htmlspecialchars($student['ten_dan_toc'] ?? '---') ?> / <?= htmlspecialchars($student['ten_quoc_tich'] ?? '---') ?>
+                            <?= htmlspecialchars($student['ten_dan_toc'] ?? '---') ?>
+                        </span>
+                    </div>
+                    <div class="meta-pair">
+                        <span class="meta-key">Quốc tịch</span>
+                        <span class="meta-val">
+                            <?= htmlspecialchars($student['ten_quoc_tich'] ?? '---') ?>
                         </span>
                     </div>
                     <div class="meta-pair">
@@ -382,38 +496,30 @@ if ($chkDd && mysqli_num_rows($chkDd) > 0) {
                         <span class="meta-key">Email liên hệ</span>
                         <span class="meta-val"><?= !empty($student['email']) ? htmlspecialchars($student['email']) : 'Chưa cập nhật' ?></span>
                     </div>
-                    <div class="meta-pair meta-pair-wide">
-                        <span class="meta-key">Địa chỉ thường trú</span>
-                        <span class="meta-val"><?= htmlspecialchars($fullAddress) ?></span>
-                    </div>
+                    <?php foreach ($allAddresses as $addrItem): ?>
+                        <div class="meta-pair meta-pair-wide">
+                            <span class="meta-key"><?= htmlspecialchars($addrItem['ten_loai']) ?></span>
+                            <span class="meta-val"><?= htmlspecialchars($addrItem['gia_tri']) ?></span>
+                        </div>
+                    <?php endforeach; ?>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- THANH CHUYỂN ĐỔI NĂM HỌC & HỌC KỲ -->
+    <!-- THANH CHUYỂN ĐỔI HỌC KỲ & THÁNG ĐIỂM DANH -->
     <section class="dossier-period-bar mb-4">
         <form method="GET" action="student_detail.php" class="row g-3 align-items-end">
             <input type="hidden" name="id" value="<?= htmlspecialchars($ma_hs) ?>">
             <div class="col-md-4 col-sm-6">
-                <label for="selectYear" class="form-label fw-semibold text-navy-dark">Năm học xem hồ sơ</label>
-                <select id="selectYear" name="nam" class="form-select custom-input editorial-input" onchange="this.form.submit()">
-                    <?php foreach ($availableYears as $yr): ?>
-                        <option value="<?= htmlspecialchars($yr) ?>" <?= $selectedYear === $yr ? 'selected' : '' ?>>
-                            Năm học <?= htmlspecialchars($yr) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="col-md-4 col-sm-6">
-                <label for="selectTerm" class="form-label fw-semibold text-navy-dark">Học kỳ hiển thị chi tiết</label>
+                <label for="selectTerm" class="form-label fw-semibold text-navy-dark">Học kỳ</label>
                 <select id="selectTerm" name="hk" class="form-select custom-input editorial-input" onchange="this.form.submit()">
                     <option value="HK1" <?= $selectedTerm === 'HK1' ? 'selected' : '' ?>>Học kỳ 1</option>
                     <option value="HK2" <?= $selectedTerm === 'HK2' ? 'selected' : '' ?>>Học kỳ 2</option>
                 </select>
             </div>
             <div class="col-md-4 col-sm-12">
-                <label for="selectMonth" class="form-label fw-semibold text-navy-dark">Lọc điểm danh theo tháng</label>
+                <label for="selectMonth" class="form-label fw-semibold text-navy-dark">Điểm danh</label>
                 <select id="selectMonth" name="thang" class="form-select custom-input editorial-input" onchange="this.form.submit()">
                     <option value="0" <?= $selectedMonth === 0 ? 'selected' : '' ?>>Tất cả các tháng trong năm</option>
                     <?php for ($m = 1; $m <= 12; $m++): ?>
@@ -425,148 +531,12 @@ if ($chkDd && mysqli_num_rows($chkDd) > 0) {
     </section>
 
     <!-- ===================================================================== -->
-    <!-- B. KHU VỰC KẾT QUẢ HỌC TẬP CÁC MÔN                                    -->
+    <!-- 1. KHU VỰC ĐIỂM DANH VÀ CHUYÊN CẦN (HIỆN ĐẦU TIÊN)                    -->
     <!-- ===================================================================== -->
     <section class="dossier-section mb-4">
         <div class="dossier-section-head">
             <div>
                 <span class="section-index">1</span>
-                <h2 class="section-heading">Kết quả học tập các môn - <?= $selectedTerm === 'HK1' ? 'Học kỳ 1' : 'Học kỳ 2' ?></h2>
-            </div>
-            <!-- <span class="section-note">Hiển thị song song kết quả kỳ đang chọn và đối chiếu cuối kỳ cả năm</span> -->
-        </div>
-
-        <div class="table-responsive">
-            <table class="table align-middle mb-0 dossier-academic-table">
-                <thead>
-                    <tr>
-                        <th width="24%">Môn học</th>
-                        <th width="13%" class="text-center">Điểm Giữa kỳ</th>
-                        <th width="13%" class="text-center">Mức Giữa kỳ</th>
-                        <th width="13%" class="text-center">Điểm Cuối kỳ</th>
-                        <th width="13%" class="text-center">Mức Cuối kỳ</th>
-                        <th width="24%">Nhận xét của giáo viên</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($subjectList)): ?>
-                        <tr>
-                            <td colspan="6" class="text-center py-4 text-muted">
-                                Chưa có danh sách môn học của lớp trong năm học <?= htmlspecialchars($selectedYear) ?>.
-                            </td>
-                        </tr>
-                    <?php else: ?>
-                        <?php foreach ($subjectList as $sub):
-                            $mCode = $sub['ma_mon'];
-                            $dataTerm = $gradesBySubject[$mCode][$selectedTerm] ?? null;
-                            $hasAnyInput = $dataTerm !== null && (
-                                $dataTerm['diem_giua_ky'] !== null ||
-                                !empty($dataTerm['muc_dat_giua_ky']) ||
-                                $dataTerm['diem_cuoi_ky'] !== null ||
-                                !empty($dataTerm['muc_dat_cuoi_ky']) ||
-                                !empty($dataTerm['nhan_xet_cuoi_ky'])
-                            );
-                        ?>
-                            <tr>
-                                <td class="fw-bold text-navy-dark"><?= htmlspecialchars($sub['ten_mon']) ?></td>
-
-                                <?php if (!$hasAnyInput): ?>
-                                    <td colspan="5" class="text-muted fst-italic">Chưa nhập điểm / đánh giá cho <?= $selectedTerm === 'HK1' ? 'Học kỳ 1' : 'Học kỳ 2' ?></td>
-                                <?php else: ?>
-                                    <td class="text-center fw-semibold">
-                                        <?= $dataTerm['diem_giua_ky'] !== null ? number_format((float)$dataTerm['diem_giua_ky'], 1) : '<span class="text-muted">Chưa nhập</span>' ?>
-                                    </td>
-                                    <td class="text-center">
-                                        <?= !empty($dataTerm['muc_dat_giua_ky']) ? '<span class="grade-pill">' . htmlspecialchars($dataTerm['muc_dat_giua_ky']) . '</span>' : '<span class="text-muted">---</span>' ?>
-                                    </td>
-                                    <td class="text-center fw-bold text-navy-dark">
-                                        <?= $dataTerm['diem_cuoi_ky'] !== null ? number_format((float)$dataTerm['diem_cuoi_ky'], 1) : '<span class="text-muted fw-normal">Chưa nhập</span>' ?>
-                                    </td>
-                                    <td class="text-center">
-                                        <?php if (!empty($dataTerm['muc_dat_cuoi_ky'])):
-                                            $mck = strtoupper(trim($dataTerm['muc_dat_cuoi_ky']));
-                                            $pillClass = ($mck === 'C') ? 'grade-pill-warn' : 'grade-pill-ok';
-                                        ?>
-                                            <span class="grade-pill <?= $pillClass ?>"><?= htmlspecialchars($dataTerm['muc_dat_cuoi_ky']) ?></span>
-                                        <?php else: ?>
-                                            <span class="text-muted">---</span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="small">
-                                        <?= !empty($dataTerm['nhan_xet_cuoi_ky']) ? htmlspecialchars($dataTerm['nhan_xet_cuoi_ky']) : (!empty($dataTerm['nhan_xet_giua_ky']) ? htmlspecialchars($dataTerm['nhan_xet_giua_ky']) : '<span class="text-muted">Chưa có nhận xét</span>') ?>
-                                    </td>
-                                <?php endif; ?>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- C. KHU VỰC ĐÁNH GIÁ PHẨM CHẤT VÀ NĂNG LỰC                            -->
-    <!-- ===================================================================== -->
-    <section class="dossier-section mb-4">
-        <div class="dossier-section-head">
-            <div>
-                <span class="section-index">2</span>
-                <h2 class="section-heading">Đánh giá phẩm chất và năng lực</h2>
-            </div>
-        </div>
-
-        <div class="p-4">
-            <?php if (!$hasPcnlData): ?>
-                <div class="empty-state-panel">
-                    Chưa có dữ liệu đánh giá phẩm chất và năng lực của học sinh trong năm học <?= htmlspecialchars($selectedYear) ?>.
-                </div>
-            <?php else: ?>
-                <div class="row g-4">
-                    <?php
-                    $groupDefs = [
-                        'pham_chat' => 'Nhóm Phẩm chất chủ yếu',
-                        'nang_luc'  => 'Nhóm Năng lực cốt lõi',
-                        'khac'      => 'Các tiêu chí đánh giá khác'
-                    ];
-                    foreach ($groupDefs as $gKey => $gTitle):
-                        if (empty($pcnlGroups[$gKey])) continue;
-                    ?>
-                        <div class="col-lg-6">
-                            <div class="pcnl-group-card h-100">
-                                <h3 class="pcnl-group-title"><?= htmlspecialchars($gTitle) ?></h3>
-                                <div class="pcnl-item-list">
-                                    <?php foreach ($pcnlGroups[$gKey] as $item):
-                                        $eval = $item[$selectedTerm] ?? ($item['HK1'] ?? null);
-                                    ?>
-                                        <div class="pcnl-item-row">
-                                            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
-                                                <span class="fw-bold text-navy-dark"><?= htmlspecialchars($item['ten']) ?></span>
-                                                <div class="d-flex gap-2">
-                                                    <span class="pcnl-tag">GK: <strong><?= htmlspecialchars($eval['muc_gk'] ?? 'Chưa nhập') ?></strong></span>
-                                                    <span class="pcnl-tag">CK: <strong><?= htmlspecialchars($eval['muc_ck'] ?? 'Chưa nhập') ?></strong></span>
-                                                </div>
-                                            </div>
-                                            <?php if (!empty($eval['nhan_xet'])): ?>
-                                                <div class="small text-secondary"><?= htmlspecialchars($eval['nhan_xet']) ?></div>
-                                            <?php endif; ?>
-                                        </div>
-                                    <?php endforeach; ?>
-                                </div>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-        </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- D. KHU VỰC ĐIỂM DANH VÀ CHUYÊN CẦN                                    -->
-    <!-- ===================================================================== -->
-    <section class="dossier-section mb-4">
-        <div class="dossier-section-head">
-            <div>
-                <span class="section-index">3</span>
                 <h2 class="section-heading">Điểm danh và chuyên cần</h2>
             </div>
             <span class="section-note">
@@ -627,59 +597,179 @@ if ($chkDd && mysqli_num_rows($chkDd) > 0) {
     </section>
 
     <!-- ===================================================================== -->
-    <!-- E. KHU VỰC XEM TRƯỚC HỌC BẠ & CHUYỂN TỚI CHỨC NĂNG XUẤT HỌC BẠ       -->
+    <!-- 2. KHU VỰC KẾT QUẢ HỌC TẬP CÁC MÔN (HIỆN THỨ HAI)                     -->
     <!-- ===================================================================== -->
-    <section class="dossier-section">
+    <section class="dossier-section mb-4">
         <div class="dossier-section-head">
             <div>
-                <span class="section-index">4</span>
-                <h2 class="section-heading">Tổng hợp Học bạ năm học <?= htmlspecialchars($selectedYear) ?></h2>
+                <span class="section-index">2</span>
+                <h2 class="section-heading">Kết quả học tập các môn - <?= $selectedTerm === 'HK1' ? 'Học kỳ 1' : 'Học kỳ 2' ?></h2>
             </div>
-            <a href="transcript.php" class="btn btn-navy-bright fw-semibold px-4 py-2 rounded-3">
-                Chuyển đến trang Xuất học bạ
-            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 dossier-academic-table">
+                <thead>
+                    <tr>
+                        <th width="24%">Môn học</th>
+                        <th width="13%" class="text-center">Điểm Giữa kỳ</th>
+                        <th width="13%" class="text-center">Mức Giữa kỳ</th>
+                        <th width="13%" class="text-center">Điểm Cuối kỳ</th>
+                        <th width="13%" class="text-center">Mức Cuối kỳ</th>
+                        <th width="24%">Nhận xét của giáo viên</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($subjectList)): ?>
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">
+                                Chưa có danh sách môn học của lớp trong năm học <?= htmlspecialchars($selectedYear) ?>.
+                            </td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($subjectList as $sub):
+                            $mCode = $sub['ma_mon'];
+                            $dataTerm = $gradesBySubject[$mCode][$selectedTerm] ?? null;
+                            $htDg = $dataTerm['hinh_thuc_danh_gia'] ?? ($sub['mh_hinh_thuc'] ?? '');
+                            $noScoreNeeded = isCommentOnlySubject($sub['ten_mon'], (string)$htDg);
+
+                            $hasAnyInput = $dataTerm !== null && (
+                                $dataTerm['diem_giua_ky'] !== null ||
+                                !empty($dataTerm['muc_dat_giua_ky']) ||
+                                $dataTerm['diem_cuoi_ky'] !== null ||
+                                !empty($dataTerm['muc_dat_cuoi_ky']) ||
+                                !empty($dataTerm['nhan_xet_cuoi_ky']) ||
+                                !empty($dataTerm['nhan_xet_giua_ky'])
+                            );
+                        ?>
+                            <tr>
+                                <td class="fw-bold text-navy-dark"><?= htmlspecialchars($sub['ten_mon']) ?></td>
+
+                                <?php if (!$hasAnyInput): ?>
+                                    <td colspan="5" class="text-muted fst-italic">Chưa nhập điểm / đánh giá cho <?= $selectedTerm === 'HK1' ? 'Học kỳ 1' : 'Học kỳ 2' ?></td>
+                                <?php else: ?>
+                                    <!-- Điểm Giữa kỳ -->
+                                    <td class="text-center fw-semibold">
+                                        <?php if ($dataTerm['diem_giua_ky'] !== null && $dataTerm['diem_giua_ky'] !== ''): ?>
+                                            <?= number_format((float)$dataTerm['diem_giua_ky'], 1) ?>
+                                        <?php elseif ($noScoreNeeded): ?>
+                                            <span class="text-muted fw-normal">-</span>
+                                        <?php else: ?>
+                                            <span class="text-muted fw-normal">Chưa nhập</span>
+                                        <?php endif; ?>
+                                    </td>
+
+                                    <!-- Mức Giữa kỳ: chữ viết tắt bình thường cùng màu, không tô màu hay đóng box -->
+                                    <td class="text-center fw-semibold">
+                                        <?= !empty($dataTerm['muc_dat_giua_ky']) ? htmlspecialchars(strtoupper(trim($dataTerm['muc_dat_giua_ky']))) : '-' ?>
+                                    </td>
+
+                                    <!-- Điểm Cuối kỳ -->
+                                    <td class="text-center fw-semibold">
+                                        <?php if ($dataTerm['diem_cuoi_ky'] !== null && $dataTerm['diem_cuoi_ky'] !== ''): ?>
+                                            <?= number_format((float)$dataTerm['diem_cuoi_ky'], 1) ?>
+                                        <?php elseif ($noScoreNeeded): ?>
+                                            <span class="text-muted fw-normal">-</span>
+                                        <?php else: ?>
+                                            <span class="text-muted fw-normal">Chưa nhập</span>
+                                        <?php endif; ?>
+                                    </td>
+
+                                    <!-- Mức Cuối kỳ: chữ viết tắt bình thường cùng màu, không tô màu hay đóng box -->
+                                    <td class="text-center fw-semibold">
+                                        <?= !empty($dataTerm['muc_dat_cuoi_ky']) ? htmlspecialchars(strtoupper(trim($dataTerm['muc_dat_cuoi_ky']))) : '-' ?>
+                                    </td>
+
+                                    <!-- Nhận xét -->
+                                    <td class="small">
+                                        <?= !empty($dataTerm['nhan_xet_cuoi_ky']) ? htmlspecialchars($dataTerm['nhan_xet_cuoi_ky']) : (!empty($dataTerm['nhan_xet_giua_ky']) ? htmlspecialchars($dataTerm['nhan_xet_giua_ky']) : '<span class="text-muted">Chưa có nhận xét</span>') ?>
+                                    </td>
+                                <?php endif; ?>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 3. KHU VỰC ĐÁNH GIÁ PHẨM CHẤT VÀ NĂNG LỰC (CHIA 2 BÊN)                -->
+    <!-- ===================================================================== -->
+    <section class="dossier-section mb-4">
+        <div class="dossier-section-head">
+            <div>
+                <span class="section-index">3</span>
+                <h2 class="section-heading">Đánh giá phẩm chất và năng lực</h2>
+            </div>
         </div>
 
         <div class="p-4">
-            <div class="transcript-preview-sheet">
-                <div class="row g-3 mb-3 pb-3 border-bottom">
-                    <div class="col-md-4"><strong>Họ và tên học sinh:</strong> <?= htmlspecialchars($fullName) ?></div>
-                    <div class="col-md-4"><strong>Lớp:</strong> <?= htmlspecialchars($currentClass['ten_lop']) ?></div>
-                    <div class="col-md-4"><strong>Giáo viên chủ nhiệm:</strong> <?= htmlspecialchars($currentClass['ten_gvcn'] ?? '---') ?></div>
+            <?php if (!$hasPcnlData): ?>
+                <div class="empty-state-panel">
+                    Chưa có dữ liệu đánh giá phẩm chất và năng lực của học sinh trong năm học <?= htmlspecialchars($selectedYear) ?>.
                 </div>
-
-                <div class="table-responsive">
-                    <table class="table table-bordered align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th width="34%">Môn học / Hoạt động giáo dục</th>
-                                <th width="16%" class="text-center">Điểm CK1</th>
-                                <th width="17%" class="text-center">Mức đạt CK1</th>
-                                <th width="16%" class="text-center">Điểm CK2</th>
-                                <th width="17%" class="text-center">Mức đạt CK2</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php if (empty($subjectList)): ?>
-                                <tr><td colspan="5" class="text-center text-muted py-3">Chưa có dữ liệu môn học để xem trước học bạ.</td></tr>
+            <?php else: ?>
+                <div class="row g-4">
+                    <!-- BÊN TRÁI: PHẨM CHẤT -->
+                    <div class="col-lg-6">
+                        <div class="pcnl-group-card h-100">
+                            <h3 class="pcnl-group-title">Phẩm chất</h3>
+                            <?php if (empty($pcnlGroups['pham_chat'])): ?>
+                                <div class="text-muted small py-2">Chưa có dữ liệu đánh giá phẩm chất trong kỳ này.</div>
                             <?php else: ?>
-                                <?php foreach ($subjectList as $sub):
-                                    $g1 = $gradesBySubject[$sub['ma_mon']]['HK1'] ?? null;
-                                    $g2 = $gradesBySubject[$sub['ma_mon']]['HK2'] ?? null;
-                                ?>
-                                    <tr>
-                                        <td class="fw-semibold"><?= htmlspecialchars($sub['ten_mon']) ?></td>
-                                        <td class="text-center"><?= ($g1 && $g1['diem_cuoi_ky'] !== null) ? number_format((float)$g1['diem_cuoi_ky'], 1) : '---' ?></td>
-                                        <td class="text-center"><?= !empty($g1['muc_dat_cuoi_ky']) ? htmlspecialchars($g1['muc_dat_cuoi_ky']) : '---' ?></td>
-                                        <td class="text-center"><?= ($g2 && $g2['diem_cuoi_ky'] !== null) ? number_format((float)$g2['diem_cuoi_ky'], 1) : '---' ?></td>
-                                        <td class="text-center"><?= !empty($g2['muc_dat_cuoi_ky']) ? htmlspecialchars($g2['muc_dat_cuoi_ky']) : '---' ?></td>
-                                    </tr>
-                                <?php endforeach; ?>
+                                <div class="pcnl-item-list">
+                                    <?php foreach ($pcnlGroups['pham_chat'] as $item):
+                                        $eval = $item[$selectedTerm] ?? ($item['HK1'] ?? null);
+                                    ?>
+                                        <div class="pcnl-item-row">
+                                            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                                <span class="fw-bold text-navy-dark"><?= htmlspecialchars($item['ten']) ?></span>
+                                                <div class="d-flex gap-3 small">
+                                                    <span>GK: <strong><?= htmlspecialchars(!empty($eval['muc_gk']) ? $eval['muc_gk'] : '-') ?></strong></span>
+                                                    <span>CK: <strong><?= htmlspecialchars(!empty($eval['muc_ck']) ? $eval['muc_ck'] : '-') ?></strong></span>
+                                                </div>
+                                            </div>
+                                            <?php if (!empty($eval['nhan_xet'])): ?>
+                                                <div class="small text-secondary"><?= htmlspecialchars($eval['nhan_xet']) ?></div>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
                             <?php endif; ?>
-                        </tbody>
-                    </table>
+                        </div>
+                    </div>
+
+                    <!-- BÊN PHẢI: NĂNG LỰC -->
+                    <div class="col-lg-6">
+                        <div class="pcnl-group-card h-100">
+                            <h3 class="pcnl-group-title">Năng lực</h3>
+                            <?php if (empty($pcnlGroups['nang_luc'])): ?>
+                                <div class="text-muted small py-2">Chưa có dữ liệu đánh giá năng lực trong kỳ này.</div>
+                            <?php else: ?>
+                                <div class="pcnl-item-list">
+                                    <?php foreach ($pcnlGroups['nang_luc'] as $item):
+                                        $eval = $item[$selectedTerm] ?? ($item['HK1'] ?? null);
+                                    ?>
+                                        <div class="pcnl-item-row">
+                                            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                                <span class="fw-bold text-navy-dark"><?= htmlspecialchars($item['ten']) ?></span>
+                                                <div class="d-flex gap-3 small">
+                                                    <span>GK: <strong><?= htmlspecialchars(!empty($eval['muc_gk']) ? $eval['muc_gk'] : '-') ?></strong></span>
+                                                    <span>CK: <strong><?= htmlspecialchars(!empty($eval['muc_ck']) ? $eval['muc_ck'] : '-') ?></strong></span>
+                                                </div>
+                                            </div>
+                                            <?php if (!empty($eval['nhan_xet'])): ?>
+                                                <div class="small text-secondary"><?= htmlspecialchars($eval['nhan_xet']) ?></div>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
                 </div>
-            </div>
+            <?php endif; ?>
         </div>
     </section>
 

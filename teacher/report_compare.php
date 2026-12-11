@@ -15,6 +15,14 @@ $sql_nam = "SELECT ma_nam FROM nam_hoc WHERE CURDATE() BETWEEN ngay_bat_dau AND 
 $res_nam = mysqli_query($conn, $sql_nam);
 $nam_hoc = ($res_nam && ($r = mysqli_fetch_assoc($res_nam))) ? $r['ma_nam'] : '2026-2027';
 
+$chk_lop = mysqli_query($conn, "SELECT 1 FROM lop_hoc WHERE chu_nhiem = '$ma_gv' AND ma_nam = '$nam_hoc' LIMIT 1");
+if (!$chk_lop || mysqli_num_rows($chk_lop) === 0) {
+    $res_latest = mysqli_query($conn, "SELECT ma_nam FROM lop_hoc WHERE chu_nhiem = '$ma_gv' ORDER BY ma_nam DESC LIMIT 1");
+    if ($res_latest && ($r2 = mysqli_fetch_assoc($res_latest))) {
+        $nam_hoc = $r2['ma_nam'];
+    }
+}
+
 $classes = [];
 $sql_cn = "SELECT khoi, ma_nhom_lop, stt, CONCAT(khoi, ma_nhom_lop, stt) AS ten_lop FROM lop_hoc WHERE chu_nhiem = ? AND ma_nam = ?";
 $stmt_cn = mysqli_prepare($conn, $sql_cn);
@@ -48,21 +56,15 @@ include '../includes/header.php';
     <div class="card rounded-4 report-header-card mb-4">
         <div class="report-top-strip"></div>
         <div class="card-body p-4">
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
                 <div class="d-flex align-items-center gap-3">
-                    <a href="reports.php?class=<?= urlencode($selectedClass) ?>" id="btnBackReports" class="btn custom-btn-outline fw-semibold rounded-3 px-3 py-2 no-print">
-                        Quay lại
+                    <a href="reports.php?class=<?= urlencode($selectedClass) ?>" id="btnBackReports" class="btn custom-btn-outline fw-semibold rounded-3 px-3 py-2 text-nowrap">
+                        <i class="fa-solid fa-arrow-left me-1"></i> Quay lại
                     </a>
-                    <h4 class="fw-bold text-navy-dark mb-0">So sánh kết quả Học kỳ 1 & Học kỳ 2</h4>
-                </div>
-
-                <div class="d-flex gap-2 no-print">
-                    <button type="button" id="btnExportExcel" class="btn btn-excel-brand fw-semibold px-3">
-                        Xuất Excel
-                    </button>
-                    <button type="button" id="btnPrintReport" class="btn custom-btn-outline fw-semibold px-3">
-                        In báo cáo
-                    </button>
+                    <div>
+                        <h4 class="fw-bold text-navy-dark mb-0">So sánh kết quả Học kỳ 1 &amp; Học kỳ 2</h4>
+                        <!-- <p class="text-muted small mb-0">Tổng hợp sự tiến bộ toàn diện mọi mặt và đối chiếu mức đạt (T, H, C) qua hai học kỳ</p> -->
+                    </div>
                 </div>
             </div>
 
@@ -88,31 +90,48 @@ include '../includes/header.php';
         </div>
     </div>
 
-    <!-- 3 Thẻ chỉ số biến động -->
+    <!-- 3 Thẻ chỉ số biến động theo từng học sinh -->
     <div class="row g-3 mb-4">
         <div class="col-md-4">
             <div class="metric-tile tile-primary rounded-4 p-4 h-100">
-                <span class="metric-label">Học sinh tiến bộ</span>
+                <span class="metric-label">Học sinh có tiến bộ</span>
                 <h2 class="metric-number mb-0 mt-2" id="kpiImprovedCount">0</h2>
             </div>
         </div>
 
         <div class="col-md-4">
             <div class="metric-tile tile-highlight rounded-4 p-4 h-100">
-                <span class="metric-label">Học sinh giảm sút</span>
+                <span class="metric-label">Học sinh có môn giảm sút</span>
                 <h2 class="metric-number mb-0 mt-2" id="kpiDeclinedCount">0</h2>
             </div>
         </div>
 
         <div class="col-md-4">
             <div class="metric-tile tile-secondary rounded-4 p-4 h-100">
-                <span class="metric-label">Giữ vững mức đạt</span>
+                <span class="metric-label">Học sinh giữ vững mức đạt</span>
                 <h2 class="metric-number mb-0 mt-2" id="kpiStableCount">0</h2>
             </div>
         </div>
     </div>
 
-    <!-- Biểu đồ so sánh 2 học kỳ -->
+    <!-- KHỐI TỔNG HỢP HỌC SINH TIẾN BỘ TOÀN DIỆN MỌI MẶT (MÔN HỌC + PHẨM CHẤT + NĂNG LỰC) -->
+    <div class="card rounded-4 main-card mb-4">
+        <div class="card-header p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h6 class="fw-bold text-navy-dark mb-0">
+                    Tổng hợp học sinh tiến bộ
+                <!-- <span class="text-muted" style="font-size: 0.78rem;">Ghi nhận các học sinh có ít nhất 1 mặt tăng bậc từ HK1 sang HK2 và không có mặt nào bị giảm sút</span> -->
+            </div>
+            <span class="fw-bold small" style="color: #0D9488;" id="holisticImprovedTotal">0 học sinh</span>
+        </div>
+        <div class="card-body p-3">
+            <div class="row g-2" id="holisticImprovedGrid">
+                <div class="col-12 text-center text-muted small py-3">Đang tổng hợp dữ liệu...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 1. Biểu đồ cột đối chiếu số lượng mức đạt giữa HK1 và HK2 -->
     <div class="card rounded-4 main-card mb-4">
         <div class="card-header p-3">
             <h6 class="fw-bold text-navy-dark mb-0">Biểu đồ đối chiếu số lượng mức đạt giữa HK1 và HK2</h6>
@@ -124,35 +143,61 @@ include '../includes/header.php';
         </div>
     </div>
 
-    <!-- Bảng chi tiết học sinh tiến bộ / giảm sút -->
-    <div class="card rounded-4 main-card">
+    <!-- 2. Khối Biến động kết quả theo môn học: Sơ đồ + Bảng chi tiết -->
+    <div class="card rounded-4 main-card overflow-hidden mb-3">
         <div class="card-header p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <h6 class="fw-bold text-navy-dark mb-0">Danh sách học sinh biến động kết quả (HK1 &rarr; HK2)</h6>
-            <div class="btn-group btn-group-sm no-print" role="group">
-                <button type="button" class="btn custom-btn-outline active filter-trend-btn" data-trend="ALL">-- Tất cả --</button>
+            <h6 class="fw-bold text-navy-dark mb-0">Biến động kết quả học sinh theo từng môn (HK1 &rarr; HK2)</h6>
+            <div class="btn-group btn-group-sm" role="group">
+                <button type="button" class="btn custom-btn-outline active filter-trend-btn" data-trend="ALL">Tất cả</button>
                 <button type="button" class="btn custom-btn-outline filter-trend-btn" data-trend="UP">Tiến bộ</button>
                 <button type="button" class="btn custom-btn-outline filter-trend-btn" data-trend="DOWN">Giảm sút</button>
             </div>
         </div>
+
+        <div class="card-body p-4 border-bottom">
+            <div class="chart-box" style="height: 260px;">
+                <canvas id="chartSubjectTrend"></canvas>
+            </div>
+        </div>
+
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table align-middle custom-sys-table mb-0" id="tableStudentTrend">
-                    <thead class="table-navy-custom">
+                <table class="table align-middle aves-navy-table mb-0" id="tableStudentTrend">
+                    <thead>
                         <tr>
-                            <th class="text-center" width="14%">Mã HS</th>
-                            <th class="text-start" width="24%">Họ và tên</th>
-                            <th class="text-start" width="20%">Môn học</th>
-                            <th class="text-center" width="14%">Học kỳ 1</th>
-                            <th class="text-center" width="14%">Học kỳ 2</th>
-                            <th class="text-center" width="14%">Đánh giá</th>
+                            <th class="text-center" width="7%">STT</th>
+                            <th class="text-center" width="15%">MÃ HỌC SINH</th>
+                            <th class="text-start" width="23%">HỌ VÀ TÊN</th>
+                            <th class="text-start" width="19%">MÔN HỌC</th>
+                            <th class="text-center" width="12%">HỌC KỲ 1</th>
+                            <th class="text-center" width="12%">HỌC KỲ 2</th>
+                            <th class="text-center" width="12%">ĐÁNH GIÁ</th>
                         </tr>
                     </thead>
                     <tbody id="tbodyStudentTrend">
-                        <tr><td colspan="6" class="text-center py-4 text-muted">Đang tải dữ liệu...</td></tr>
+                        <tr><td colspan="7" class="text-center py-4 text-muted">Đang tải dữ liệu...</td></tr>
                     </tbody>
                 </table>
             </div>
         </div>
+    </div>
+
+    <div class="custom-footer-pagination" id="trendPaginationBar">
+        <span class="total-items-label" id="trendTotalLabel">Tổng số 0 mục</span>
+        <div class="pagination-nav-cluster">
+            <button type="button" class="page-arrow-btn" id="btnTrendPrev" title="Trang trước">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <div class="page-numbers-wrap" id="trendPageNumbers"></div>
+            <button type="button" class="page-arrow-btn" id="btnTrendNext" title="Trang sau">
+                <i class="fa-solid fa-chevron-right"></i>
+            </button>
+        </div>
+        <select id="selectTrendPageSize" class="form-select form-select-sm page-size-dropdown" title="Số dòng mỗi trang">
+            <option value="10" selected>10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+        </select>
     </div>
 
 </div>

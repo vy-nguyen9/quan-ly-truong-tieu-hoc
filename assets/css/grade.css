@@ -370,61 +370,83 @@
     min-height: 360px;
     overflow: auto;
     position: relative;
+    background-color: var(--bg-surface);
 }
 
 .custom-grade-table {
     border-collapse: separate;
     border-spacing: 0;
+    margin-bottom: 0;
+}
+
+.custom-grade-table th,
+.custom-grade-table td {
+    box-sizing: border-box;
+    border-right: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
 }
 
 .custom-grade-table th {
     white-space: nowrap;
+    height: 44px;
+    padding: 0 12px !important;
+    vertical-align: middle;
 }
 
 /* Cố định hàng 1 của tiêu đề (Giữa học kỳ / Cuối học kỳ) */
 .custom-grade-table thead tr:first-child th {
     position: sticky;
     top: 0;
-    z-index: 15;
+    z-index: 20;
+    background-color: var(--table-header-bg) !important;
 }
 
-/* Cố định hàng 2 của tiêu đề (Tên từng phẩm chất / năng lực) */
+/* Cố định hàng 2 của tiêu đề (Khớp chính xác chiều cao 44px của hàng 1) */
 .custom-grade-table thead tr:nth-child(2) th {
     position: sticky;
-    top: 43px;
-    z-index: 14;
-    box-shadow: 0 2px 4px rgba(22, 33, 59, 0.12);
+    top: 44px;
+    z-index: 19;
+    background-color: var(--table-header-bg) !important;
+    box-shadow: 0 2px 4px rgba(22, 33, 59, 0.14);
 }
 
-/* Cố định 2 cột đầu (STT và Họ và tên) khi cuộn ngang */
+/* Khóa cứng kích thước 2 cột đầu để không bao giờ bị hở khoảng trắng */
 .custom-grade-table thead tr:first-child th:nth-child(1),
 .custom-grade-table tbody td:nth-child(1) {
     position: sticky;
     left: 0;
+    width: 54px !important;
+    min-width: 54px !important;
+    max-width: 54px !important;
+    text-align: center;
 }
 
 .custom-grade-table thead tr:first-child th:nth-child(2),
 .custom-grade-table tbody td:nth-child(2) {
     position: sticky;
-    left: 50px;
-    box-shadow: 2px 0 5px rgba(22, 33, 59, 0.06);
+    left: 54px;
+    width: 195px !important;
+    min-width: 195px !important;
+    max-width: 195px !important;
+    box-shadow: 3px 0 6px -2px rgba(22, 33, 59, 0.12);
 }
 
-/* Đảm bảo góc giao nhau (STT, Họ và tên trên header) luôn nằm trên cùng */
+/* Góc giao nhau (STT & Họ và tên trên Header) luôn nổi cao nhất */
 .custom-grade-table thead tr:first-child th:nth-child(1),
 .custom-grade-table thead tr:first-child th:nth-child(2) {
-    z-index: 20;
+    z-index: 30;
 }
 
+/* Nền đặc 100% cho 2 cột cố định ở thân bảng để che tuyệt đối chữ khi cuộn ngang */
 .custom-grade-table tbody td:nth-child(1),
 .custom-grade-table tbody td:nth-child(2) {
-    z-index: 10;
-    background-color: var(--bg-surface);
+    z-index: 12;
+    background-color: var(--bg-surface) !important;
 }
 
 .custom-grade-table tbody tr:hover td:nth-child(1),
 .custom-grade-table tbody tr:hover td:nth-child(2) {
-    background-color: var(--bg-surface-hover);
+    background-color: var(--bg-surface-hover) !important;
 }
 
 .pcnl-suggestion-popover {

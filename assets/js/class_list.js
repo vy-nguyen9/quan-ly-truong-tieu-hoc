@@ -51,7 +51,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const selectedMonText = selectMon.options[selectMon.selectedIndex].text;
         const selectedLopText = this.options[this.selectedIndex].text;
-        tableTitle.innerHTML = `<i class="fa-solid fa-list me-2"></i>Danh sách học sinh - Môn: ${selectedMonText} - ${selectedLopText}`;
+        tableTitle.innerHTML = `Danh sách học sinh - Môn: ${selectedMonText} - ${selectedLopText}`;
 
         tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></td></tr>';
 
@@ -97,7 +97,7 @@ document.addEventListener("DOMContentLoaded", function () {
         btnPrint.disabled = true;
         studentCount.textContent = "Sĩ số: 0";
         currentStudentData = [];
-        tableTitle.innerHTML = `<i class="fa-solid fa-list me-2"></i>Danh sách học sinh`;
+        tableTitle.innerHTML = `Danh sách học sinh`;
     }
 
     function renderTable(data) {

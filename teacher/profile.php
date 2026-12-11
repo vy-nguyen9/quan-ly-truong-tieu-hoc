@@ -12,29 +12,49 @@ $msg = '';
 $msgType = '';
 
 // Lấy danh mục cho các Dropdown
-$dt_list = mysqli_query($conn, "SELECT * FROM dan_toc");
-$qt_list = mysqli_query($conn, "SELECT * FROM quoc_tich");
-$mh_list = mysqli_query($conn, "SELECT * FROM mon_hoc");
-$vt_list = mysqli_query($conn, "SELECT * FROM vi_tri_lam_viec");
-$ncv_list = mysqli_query($conn, "SELECT * FROM nhom_chuc_vu");
-$ht_list = mysqli_query($conn, "SELECT * FROM hinh_thuc_hop_dong");
-$tr_list = mysqli_query($conn, "SELECT * FROM truong");
-$tinh_list = mysqli_query($conn, "SELECT * FROM tinh_thanh");
-$xa_list = mysqli_query($conn, "SELECT * FROM xa_phuong");
+$dt_list = mysqli_fetch_all(mysqli_query($conn, "SELECT * FROM dan_toc"), MYSQLI_ASSOC);
+$qt_list = mysqli_fetch_all(mysqli_query($conn, "SELECT * FROM quoc_tich"), MYSQLI_ASSOC);
+$mh_list = mysqli_fetch_all(mysqli_query($conn, "SELECT * FROM mon_hoc ORDER BY ten_mon ASC"), MYSQLI_ASSOC);
+$vt_list = mysqli_fetch_all(mysqli_query($conn, "SELECT * FROM vi_tri_lam_viec"), MYSQLI_ASSOC);
+$ncv_list = mysqli_fetch_all(mysqli_query($conn, "SELECT * FROM nhom_chuc_vu"), MYSQLI_ASSOC);
+$ht_list = mysqli_fetch_all(mysqli_query($conn, "SELECT * FROM hinh_thuc_hop_dong"), MYSQLI_ASSOC);
+$tr_list = mysqli_fetch_all(mysqli_query($conn, "SELECT * FROM truong"), MYSQLI_ASSOC);
+$tinh_list = mysqli_fetch_all(mysqli_query($conn, "SELECT * FROM tinh_thanh ORDER BY ten_tinh_thanh ASC"), MYSQLI_ASSOC);
+$xa_array = mysqli_fetch_all(mysqli_query($conn, "SELECT * FROM xa_phuong ORDER BY ten_xa_phuong ASC"), MYSQLI_ASSOC);
 
-// Chuyển danh sách xã/phường sang mảng để truyền xuống JS lọc theo tỉnh
-$xa_array = [];
-if ($xa_list) {
-    while ($row = mysqli_fetch_assoc($xa_list)) {
-        $xa_array[] = $row;
+// Lấy tất cả loại địa chỉ từ bảng loai_dia_chi
+$loai_dc_list = [];
+$res_ldc = mysqli_query($conn, "SELECT * FROM loai_dia_chi ORDER BY ma_loai_dia_chi ASC");
+if ($res_ldc) {
+    while ($row = mysqli_fetch_assoc($res_ldc)) {
+        $loai_dc_list[] = $row;
     }
 }
 
 // Hàm hỗ trợ viết hoa chữ cái đầu tiếng Việt chuẩn UTF-8
-function ucfirst_utf8($str) {
+function ucfirst_utf8($str)
+{
     $str = trim($str ?? '');
     if ($str === '') return '';
     return mb_strtoupper(mb_substr($str, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($str, 1, null, 'UTF-8');
+}
+
+// Hàm hỗ trợ lưu ảnh từ Base64 (khi người dùng cắt ảnh qua Cropper)
+function saveBase64Image($base64Str, $uploadDir, $dbPrefix, $filePrefix)
+{
+    if (empty($base64Str)) return null;
+    if (preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/', $base64Str, $matches)) {
+        $ext = $matches[1] === 'jpeg' ? 'jpg' : $matches[1];
+        $rawData = base64_decode(substr($base64Str, strpos($base64Str, ',') + 1));
+        if ($rawData !== false) {
+            if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
+            $newFileName = $filePrefix . '_' . time() . '_' . rand(100, 999) . '.' . $ext;
+            if (file_put_contents($uploadDir . $newFileName, $rawData)) {
+                return $dbPrefix . $newFileName;
+            }
+        }
+    }
+    return null;
 }
 
 // Xử lý Cập nhật
@@ -52,10 +72,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $ma_quoc_tich = !empty($_POST['ma_quoc_tich']) ? $_POST['ma_quoc_tich'] : null;
     $ma_dan_toc = !empty($_POST['ma_dan_toc']) ? $_POST['ma_dan_toc'] : null;
 
-    // Địa chỉ chi tiết
-    $ma_tinh_thanh = !empty($_POST['ma_tinh_thanh']) ? $_POST['ma_tinh_thanh'] : null;
-    $ma_xa_phuong = !empty($_POST['ma_xa_phuong']) ? $_POST['ma_xa_phuong'] : null;
-    $so_nha = trim($_POST['so_nha'] ?? '');
+    // Mảng địa chỉ theo từng loại địa chỉ
+    $posted_addresses = $_POST['addresses'] ?? [];
 
     // Thông tin cán bộ
     $ngay_vao_truong = !empty($_POST['ngay_vao_truong']) ? $_POST['ngay_vao_truong'] : null;
@@ -64,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $ma_nhom_chuc_vu = !empty($_POST['ma_nhom_chuc_vu']) ? $_POST['ma_nhom_chuc_vu'] : null;
     $ma_hinh_thuc = !empty($_POST['ma_hinh_thuc']) ? $_POST['ma_hinh_thuc'] : null;
     $ma_truong = !empty($_POST['ma_truong']) ? $_POST['ma_truong'] : null;
-    
+
     $matKhauMoi = $_POST['MatKhauMoi'] ?? '';
     $nhapLaiMatKhau = $_POST['NhapLaiMatKhau'] ?? '';
     $errors = [];
@@ -73,9 +91,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = "Mật khẩu nhập lại không khớp.";
     }
 
-    // Xử lý Upload Ảnh đại diện
-    $anh_dai_dien_path = null;
-    if (isset($_FILES['AnhDaiDien']) && $_FILES['AnhDaiDien']['error'] === UPLOAD_ERR_OK) {
+    // Xử lý Upload Ảnh đại diện (Ưu tiên Base64 từ Cropper, dự phòng $_FILES)
+    $anh_dai_dien_path = saveBase64Image(
+        $_POST['cropped_avatar_base64'] ?? '',
+        '../uploads/avatars/',
+        'uploads/avatars/',
+        'avatar_' . $user_id
+    );
+
+    if (!$anh_dai_dien_path && isset($_FILES['AnhDaiDien']) && $_FILES['AnhDaiDien']['error'] === UPLOAD_ERR_OK) {
         $ext = strtolower(pathinfo($_FILES['AnhDaiDien']['name'], PATHINFO_EXTENSION));
         if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'])) {
             $uploadDir = '../uploads/avatars/';
@@ -84,12 +108,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (move_uploaded_file($_FILES['AnhDaiDien']['tmp_name'], $uploadDir . $newFileName)) {
                 $anh_dai_dien_path = 'uploads/avatars/' . $newFileName;
             }
-        } else $errors[] = "Ảnh đại diện chỉ nhận JPG, PNG, WEBP.";
+        } else {
+            $errors[] = "Ảnh đại diện chỉ nhận JPG, PNG, WEBP.";
+        }
     }
 
-    // Xử lý Upload Chữ ký
-    $chu_ky_path = null;
-    if (isset($_FILES['ChuKySo']) && $_FILES['ChuKySo']['error'] === UPLOAD_ERR_OK) {
+    // Xử lý Upload Chữ ký (Ưu tiên Base64 từ Cropper, dự phòng $_FILES)
+    $chu_ky_path = saveBase64Image(
+        $_POST['cropped_sig_base64'] ?? '',
+        '../uploads/signatures/',
+        'uploads/signatures/',
+        'sig_' . $user_id
+    );
+
+    if (!$chu_ky_path && isset($_FILES['ChuKySo']) && $_FILES['ChuKySo']['error'] === UPLOAD_ERR_OK) {
         $ext = strtolower(pathinfo($_FILES['ChuKySo']['name'], PATHINFO_EXTENSION));
         if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'])) {
             $uploadDir = '../uploads/signatures/';
@@ -98,7 +130,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (move_uploaded_file($_FILES['ChuKySo']['tmp_name'], $uploadDir . $newFileName)) {
                 $chu_ky_path = 'uploads/signatures/' . $newFileName;
             }
-        } else $errors[] = "Chữ ký chỉ nhận JPG, PNG, WEBP.";
+        } else {
+            $errors[] = "Chữ ký chỉ nhận JPG, PNG, WEBP.";
+        }
     }
 
     if (empty($errors)) {
@@ -126,18 +160,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $ma_truong = $row_truong['ma_truong'] ?? null;
             }
 
-            // Địa chỉ thường trú: loai_dia_chi.LDC001
-            $sql_del_dc = "DELETE FROM dia_chi_chi_tiet WHERE ma_nguoi_dung = ? AND ma_loai_dia_chi = 'LDC001'";
+            // Xóa toàn bộ địa chỉ cũ của giáo viên để lưu danh sách mới
+            $sql_del_dc = "DELETE FROM dia_chi_chi_tiet WHERE ma_nguoi_dung = ?";
             $stmt_del_dc = mysqli_prepare($conn, $sql_del_dc);
             mysqli_stmt_bind_param($stmt_del_dc, "s", $user_id);
             if (!mysqli_stmt_execute($stmt_del_dc)) {
                 throw new Exception(mysqli_stmt_error($stmt_del_dc));
             }
 
-            if ($ma_tinh_thanh && $ma_xa_phuong) {
-                $sql_ins_dc = "INSERT INTO dia_chi_chi_tiet (ma_nguoi_dung, ma_loai_dia_chi, ma_tinh_thanh, ma_xa_phuong, so_nha_ten_duong) VALUES (?, 'LDC001', ?, ?, ?)";
-                $stmt_ins_dc = mysqli_prepare($conn, $sql_ins_dc);
-                mysqli_stmt_bind_param($stmt_ins_dc, "ssss", $user_id, $ma_tinh_thanh, $ma_xa_phuong, $so_nha);
+            // Lưu từng loại địa chỉ
+            $sql_ins_dc = "INSERT INTO dia_chi_chi_tiet (ma_nguoi_dung, ma_loai_dia_chi, ma_tinh_thanh, ma_xa_phuong, so_nha_ten_duong) VALUES (?, ?, ?, ?, ?)";
+            $stmt_ins_dc = mysqli_prepare($conn, $sql_ins_dc);
+
+            foreach ($loai_dc_list as $ldc) {
+                $ma_ldc  = $ldc['ma_loai_dia_chi'];
+                $ten_ldc = $ldc['ten_loai_dia_chi'] ?? ($ldc['ten_loai'] ?? 'Địa chỉ');
+                $addr    = $posted_addresses[$ma_ldc] ?? [];
+
+                $tinh  = !empty($addr['ma_tinh_thanh']) ? trim($addr['ma_tinh_thanh']) : null;
+                $xa    = !empty($addr['ma_xa_phuong']) ? trim($addr['ma_xa_phuong']) : null;
+                $sonha = trim($addr['so_nha'] ?? '');
+
+                if ($tinh === null && $xa === null) {
+                    continue;
+                }
+
+                if ($tinh === null || $xa === null) {
+                    throw new Exception("Vui lòng chọn đầy đủ Tỉnh/Thành phố và Xã/Phường cho mục \"{$ten_ldc}\".");
+                }
+
+                mysqli_stmt_bind_param($stmt_ins_dc, "sssss", $user_id, $ma_ldc, $tinh, $xa, $sonha);
                 if (!mysqli_stmt_execute($stmt_ins_dc)) {
                     throw new Exception(mysqli_stmt_error($stmt_ins_dc));
                 }
@@ -176,7 +228,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $msgType = "success";
         } catch (Exception $e) {
             mysqli_rollback($conn);
-            $msg = "Lỗi hệ thống: " . $e->getMessage();
+            $msg = "Lỗi: " . $e->getMessage();
             $msgType = "danger";
         }
     } else {
@@ -197,17 +249,22 @@ $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
 if (!$user) die("Lỗi: Không tìm thấy thông tin giáo viên.");
 
-// Lấy thông tin địa chỉ thường trú
-$sql_dc = "SELECT * FROM dia_chi_chi_tiet WHERE ma_nguoi_dung = ? AND ma_loai_dia_chi = 'LDC001' LIMIT 1";
+// Lấy tất cả địa chỉ hiện có của giáo viên, gom nhóm theo ma_loai_dia_chi
+$sql_dc = "SELECT * FROM dia_chi_chi_tiet WHERE ma_nguoi_dung = ?";
 $stmt_dc = mysqli_prepare($conn, $sql_dc);
 mysqli_stmt_bind_param($stmt_dc, "s", $user_id);
 mysqli_stmt_execute($stmt_dc);
-$dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
+$res_dc = mysqli_stmt_get_result($stmt_dc);
+
+$dia_chi_map = [];
+while ($row_dc = mysqli_fetch_assoc($res_dc)) {
+    $dia_chi_map[$row_dc['ma_loai_dia_chi']] = $row_dc;
+}
 ?>
 
 <?php include '../includes/header.php'; ?>
-<!-- Thêm CSS Tom Select để hỗ trợ gõ tìm kiếm trong dropdown -->
 <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css" rel="stylesheet">
 <link rel="stylesheet" href="<?= $base_url ?>assets/css/profile.css">
 
 <div class="container-fluid py-4 bg-slate-50">
@@ -224,7 +281,7 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
     <form method="POST" enctype="multipart/form-data" class="row g-4" id="profileForm">
         <!-- KHỐI TRÁI: THÔNG TIN CHI TIẾT -->
         <div class="col-xl-8 col-lg-7">
-            
+
             <div class="card p-4 shadow-sm border-0 mb-4 main-card">
                 <h6 class="fw-bold text-navy-bright mb-3 section-title">1. Thông tin lý lịch cá nhân</h6>
                 <div class="row g-3 mb-2">
@@ -257,7 +314,7 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
                         <select name="ma_dan_toc" id="selectDanToc" class="form-select custom-input searchable-select">
                             <option value="">-- Chọn Dân tộc --</option>
                             <?php foreach ($dt_list as $dt): ?>
-                                <option value="<?= $dt['ma_dan_toc'] ?>" <?= $user['ma_dan_toc'] == $dt['ma_dan_toc'] ? 'selected' : '' ?>><?= $dt['ten_dan_toc'] ?></option>
+                                <option value="<?= $dt['ma_dan_toc'] ?>" <?= $user['ma_dan_toc'] == $dt['ma_dan_toc'] ? 'selected' : '' ?>><?= htmlspecialchars($dt['ten_dan_toc']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -266,7 +323,7 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
                         <select name="ma_quoc_tich" id="selectQuocTich" class="form-select custom-input searchable-select">
                             <option value="">-- Chọn Quốc tịch --</option>
                             <?php foreach ($qt_list as $qt): ?>
-                                <option value="<?= $qt['ma_quoc_tich'] ?>" <?= $user['ma_quoc_tich'] == $qt['ma_quoc_tich'] ? 'selected' : '' ?>><?= $qt['ten_quoc_tich'] ?></option>
+                                <option value="<?= $qt['ma_quoc_tich'] ?>" <?= $user['ma_quoc_tich'] == $qt['ma_quoc_tich'] ? 'selected' : '' ?>><?= htmlspecialchars($qt['ten_quoc_tich']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -276,7 +333,7 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
             <!-- CARD ĐỊA CHỈ & LIÊN HỆ -->
             <div class="card p-4 shadow-sm border-0 mb-4 main-card">
                 <h6 class="fw-bold text-navy-bright mb-3 section-title">2. Thông tin liên lạc & Địa chỉ</h6>
-                <div class="row g-3">
+                <div class="row g-3 mb-3">
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold">Số điện thoại</label>
                         <input type="text" name="sdt" class="form-control custom-input" value="<?= htmlspecialchars($user['sdt'] ?? '') ?>">
@@ -285,27 +342,61 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
                         <label class="form-label small fw-semibold">Email</label>
                         <input type="email" name="email" class="form-control custom-input" value="<?= htmlspecialchars($user['email'] ?? '') ?>">
                     </div>
-                    
-                    <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Tỉnh / Thành phố</label>
-                        <select name="ma_tinh_thanh" id="selectTinhThanh" class="form-select custom-input">
-                            <option value="">-- Chọn Tỉnh/Thành --</option>
-                            <?php foreach ($tinh_list as $t): ?>
-                                <option value="<?= $t['ma_tinh_thanh'] ?>" <?= ($dia_chi_info['ma_tinh_thanh'] ?? '') == $t['ma_tinh_thanh'] ? 'selected' : '' ?>><?= $t['ten_tinh_thanh'] ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Quận / Huyện / Xã / Phường</label>
-                        <select name="ma_xa_phuong" id="selectXaPhuong" class="form-select custom-input">
-                            <option value="">-- Chọn Xã/Phường --</option>
-                        </select>
-                    </div>
-                    <div class="col-md-12">
-                        <label class="form-label small fw-semibold">Số nhà, Tên đường, Thôn xóm</label>
-                        <input type="text" name="so_nha" class="form-control custom-input" placeholder="Nhập địa chỉ chi tiết..." value="<?= htmlspecialchars($dia_chi_info['so_nha_ten_duong'] ?? '') ?>">
-                    </div>
                 </div>
+
+                <!-- Hiển thị đầy đủ các loại địa chỉ từ bảng loai_dia_chi -->
+                <?php foreach ($loai_dc_list as $ldc):
+                    $ma_ldc = $ldc['ma_loai_dia_chi'];
+                    $ten_ldc = $ldc['ten_loai_dia_chi'] ?? ($ldc['ten_loai'] ?? 'Địa chỉ');
+                    $cur_dc = $dia_chi_map[$ma_ldc] ?? [];
+                    $sel_tinh = $cur_dc['ma_tinh_thanh'] ?? '';
+                    $sel_xa = $cur_dc['ma_xa_phuong'] ?? '';
+                    $val_sonha = $cur_dc['so_nha_ten_duong'] ?? '';
+                ?>
+                    <div class="border rounded-3 p-3 mb-3">
+                        <div class="fw-bold text-navy-dark mb-2">
+                            <?= htmlspecialchars($ten_ldc) ?>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Tỉnh / Thành phố</label>
+                                <select name="addresses[<?= htmlspecialchars($ma_ldc) ?>][ma_tinh_thanh]"
+                                    class="form-select custom-input searchable-select addr-tinh-select"
+                                    data-target="xa_<?= htmlspecialchars($ma_ldc) ?>">
+                                    <option value="">-- Chọn Tỉnh/Thành --</option>
+                                    <?php foreach ($tinh_list as $t): ?>
+                                        <option value="<?= htmlspecialchars($t['ma_tinh_thanh']) ?>" <?= $sel_tinh == $t['ma_tinh_thanh'] ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($t['ten_tinh_thanh']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Quận / Huyện / Xã / Phường</label>
+                                <select id="xa_<?= htmlspecialchars($ma_ldc) ?>"
+                                    name="addresses[<?= htmlspecialchars($ma_ldc) ?>][ma_xa_phuong]"
+                                    class="form-select custom-input searchable-select addr-xa-select"
+                                    data-selected="<?= htmlspecialchars($sel_xa) ?>">
+                                    <option value="">-- Chọn Xã/Phường --</option>
+                                    <?php foreach ($xa_array as $x): ?>
+                                        <option value="<?= htmlspecialchars($x['ma_xa_phuong']) ?>" <?= $sel_xa == $x['ma_xa_phuong'] ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($x['ten_xa_phuong']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label small fw-semibold">Số nhà, Tên đường, Thôn xóm</label>
+                                <input type="text"
+                                    name="addresses[<?= htmlspecialchars($ma_ldc) ?>][so_nha]"
+                                    class="form-control custom-input"
+                                    autocomplete="off"
+                                    placeholder="Nhập địa chỉ chi tiết..."
+                                    value="<?= htmlspecialchars($val_sonha) ?>">
+                            </div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
             </div>
 
             <div class="card p-4 shadow-sm border-0 mb-4 main-card">
@@ -313,7 +404,6 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold text-muted">Mã cán bộ / giáo viên</label>
-                        <!-- Khóa chính không được phép chỉnh sửa -->
                         <input type="text" class="form-control readonly-input fw-bold" value="<?= htmlspecialchars($user_id) ?>" readonly title="Mã hệ thống không thể chỉnh sửa">
                     </div>
                     <div class="col-md-6">
@@ -321,7 +411,7 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
                         <select name="ma_truong" class="form-select custom-input searchable-select">
                             <option value="">-- Chọn trường --</option>
                             <?php foreach ($tr_list as $tr): ?>
-                                <option value="<?= $tr['ma_truong'] ?>" <?= $user['ma_truong'] == $tr['ma_truong'] ? 'selected' : '' ?>><?= $tr['ten_truong'] ?></option>
+                                <option value="<?= $tr['ma_truong'] ?>" <?= $user['ma_truong'] == $tr['ma_truong'] ? 'selected' : '' ?>><?= htmlspecialchars($tr['ten_truong']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -330,11 +420,11 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
                         <input type="date" name="ngay_vao_truong" class="form-control custom-input" value="<?= $user['ngay_vao_truong'] ?>">
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Môn dạy chính</label>
+                        <label class="form-label small fw-semibold">Môn dạy / Chuyên môn chính</label>
                         <select name="mon_day" class="form-select custom-input searchable-select">
-                            <option value="">-- Trống --</option>
+                            <option value="">-- Dạy nhiều môn (GVCN) / Không cố định --</option>
                             <?php foreach ($mh_list as $mh): ?>
-                                <option value="<?= $mh['ma_mon'] ?>" <?= $user['mon_day'] == $mh['ma_mon'] ? 'selected' : '' ?>><?= $mh['ten_mon'] ?></option>
+                                <option value="<?= $mh['ma_mon'] ?>" <?= $user['mon_day'] == $mh['ma_mon'] ? 'selected' : '' ?>><?= htmlspecialchars($mh['ten_mon']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -343,7 +433,7 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
                         <select name="ma_vi_tri_lam" class="form-select custom-input">
                             <option value="">-- Trống --</option>
                             <?php foreach ($vt_list as $vt): ?>
-                                <option value="<?= $vt['ma_vi_tri_lam'] ?>" <?= $user['ma_vi_tri_lam'] == $vt['ma_vi_tri_lam'] ? 'selected' : '' ?>><?= $vt['vi_tri_lam_viec'] ?></option>
+                                <option value="<?= $vt['ma_vi_tri_lam'] ?>" <?= $user['ma_vi_tri_lam'] == $vt['ma_vi_tri_lam'] ? 'selected' : '' ?>><?= htmlspecialchars($vt['vi_tri_lam_viec']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -363,7 +453,7 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
                         <select name="ma_hinh_thuc" class="form-select custom-input">
                             <option value="">-- Trống --</option>
                             <?php foreach ($ht_list as $ht): ?>
-                                <option value="<?= $ht['ma_hinh_thuc'] ?>" <?= $user['ma_hinh_thuc'] == $ht['ma_hinh_thuc'] ? 'selected' : '' ?>><?= $ht['hinh_thuc_hop_dong'] ?></option>
+                                <option value="<?= $ht['ma_hinh_thuc'] ?>" <?= $user['ma_hinh_thuc'] == $ht['ma_hinh_thuc'] ? 'selected' : '' ?>><?= htmlspecialchars($ht['hinh_thuc_hop_dong']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -373,21 +463,28 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
 
         <!-- KHỐI PHẢI: ẢNH ĐẠI DIỆN, CHỮ KÝ, MẬT KHẨU -->
         <div class="col-xl-4 col-lg-5">
-            
+
             <!-- ẢNH ĐẠI DIỆN -->
             <div class="card p-4 shadow-sm border-0 mb-4 text-center main-card">
                 <h6 class="fw-bold text-navy-dark mb-3 border-bottom pb-2 text-start">Ảnh đại diện</h6>
                 <div class="mb-3 d-flex justify-content-center align-items-center">
                     <div class="avatar-preview-box">
-                        <?php if (!empty($user['anh_dai_dien'])): ?>
-                            <img src="<?= $base_url . htmlspecialchars($user['anh_dai_dien']) ?>" alt="Avatar" class="avatar-img" id="avatarPreviewImg">
-                        <?php else: ?>
-                            <div class="avatar-placeholder" id="avatarPreviewImg"><i class="fa-solid fa-user-tie"></i></div>
-                        <?php endif; ?>
+                        <?php
+                        $avatarRel = ltrim($user['anh_dai_dien'] ?? '', '/');
+                        $hasAvatar = !empty($avatarRel) && file_exists('../' . $avatarRel);
+                        ?>
+                        <img src="<?= $hasAvatar ? $base_url . htmlspecialchars($avatarRel) : '' ?>"
+                            alt="Avatar"
+                            class="avatar-img <?= $hasAvatar ? '' : 'd-none' ?>"
+                            id="avatarPreviewImg">
+                        <div class="avatar-placeholder <?= $hasAvatar ? 'd-none' : '' ?>" id="avatarPlaceholder">
+                            <i class="fa-solid fa-user-tie"></i>
+                        </div>
                     </div>
                 </div>
                 <div class="text-start">
                     <input type="file" name="AnhDaiDien" class="form-control custom-input form-control-sm" accept=".jpg, .jpeg, .png, .webp" id="avatarInput">
+                    <input type="hidden" name="cropped_avatar_base64" id="croppedAvatarBase64">
                 </div>
             </div>
 
@@ -395,14 +492,21 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
             <div class="card p-4 shadow-sm border-0 mb-4 text-center main-card">
                 <h6 class="fw-bold text-navy-dark mb-3 border-bottom pb-2 text-start">Chữ ký điện tử</h6>
                 <div class="mb-3 d-flex justify-content-center align-items-center border rounded p-2 signature-preview-box">
-                    <?php if (!empty($user['chu_ky'])): ?>
-                        <img src="<?= $base_url . htmlspecialchars($user['chu_ky']) ?>" alt="Chữ ký số" class="signature-img" id="sigPreviewImg">
-                    <?php else: ?>
-                        <span class="text-muted small" id="sigPlaceholder"><i class="fa-solid fa-pen-nib me-1"></i> Chưa cập nhật chữ ký số</span>
-                    <?php endif; ?>
+                    <?php
+                    $sigRel = ltrim($user['chu_ky'] ?? '', '/');
+                    $hasSig = !empty($sigRel) && file_exists('../' . $sigRel);
+                    ?>
+                    <img src="<?= $hasSig ? $base_url . htmlspecialchars($sigRel) : '' ?>"
+                        alt="Chữ ký số"
+                        class="signature-img <?= $hasSig ? '' : 'd-none' ?>"
+                        id="sigPreviewImg">
+                    <span class="text-muted small <?= $hasSig ? 'd-none' : '' ?>" id="sigPlaceholder">
+                        <i class="fa-solid fa-pen-nib me-1"></i> Chưa cập nhật chữ ký số
+                    </span>
                 </div>
                 <div class="text-start">
                     <input type="file" name="ChuKySo" class="form-control custom-input form-control-sm" accept=".jpg, .jpeg, .png, .webp" id="sigInput">
+                    <input type="hidden" name="cropped_sig_base64" id="croppedSigBase64">
                     <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">Nên dùng ảnh nét ký trên nền trắng hoặc file PNG không nền.</small>
                 </div>
             </div>
@@ -429,14 +533,11 @@ $dia_chi_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
 
 <?php include '../includes/footer.php'; ?>
 
-<!-- Truyền dữ liệu Xã/Phường và giá trị đã lưu sang profile.js -->
 <script>
     window.PROFILE_CONFIG = {
-        xaList: <?= json_encode($xa_array, JSON_UNESCAPED_UNICODE) ?>,
-        selectedTinh: <?= json_encode($dia_chi_info['ma_tinh_thanh'] ?? '') ?>,
-        selectedXa: <?= json_encode($dia_chi_info['ma_xa_phuong'] ?? '') ?>
+        xaList: <?= json_encode($xa_array, JSON_UNESCAPED_UNICODE) ?>
     };
 </script>
-<!-- Thư viện Tom Select JS -->
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 <script src="<?= $base_url ?>assets/js/profile.js"></script>

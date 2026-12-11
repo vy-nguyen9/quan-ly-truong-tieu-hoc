@@ -34,7 +34,7 @@ if (mysqli_num_rows(mysqli_stmt_get_result($stmt_cn)) > 0) {
     $is_cn = true;
 }
 
-// 2. Lấy danh sách môn học theo phân quyền (GVCN xem toàn bộ lớp, GVBM chỉ xem môn mình dạy)
+// 2. Lấy danh sách môn học theo phân quyền
 if ($is_cn) {
     $sql_sub = "
         SELECT DISTINCT mh.ma_mon, mh.ten_mon
@@ -78,8 +78,7 @@ if ($ma_mon !== 'ALL' && isset($subjectMap[$ma_mon])) {
 $sql_hs = "
     SELECT hsl.ma_hoc_sinh, CONCAT(nd.ho, ' ', nd.ten) AS ho_ten
     FROM hoc_sinh_lop hsl
-    JOIN hoc_sinh hs ON hsl.ma_hoc_sinh = hs.ma_nguoi_dung
-    JOIN nguoi_dung nd ON hs.ma_nguoi_dung = nd.ma_nguoi_dung
+    JOIN nguoi_dung nd ON hsl.ma_hoc_sinh = nd.ma_nguoi_dung
     WHERE hsl.ma_nam = ? AND hsl.khoi = ? AND hsl.ma_nhom_lop = ? AND hsl.stt = ?
     ORDER BY nd.ten ASC, nd.ho ASC
 ";
@@ -89,11 +88,21 @@ mysqli_stmt_execute($stmt_hs);
 $students = mysqli_fetch_all(mysqli_stmt_get_result($stmt_hs), MYSQLI_ASSOC);
 
 $studentNames = [];
+$studentTermSummary = [];
 foreach ($students as $st) {
-    $studentNames[$st['ma_hoc_sinh']] = $st['ho_ten'];
+    $id = $st['ma_hoc_sinh'];
+    $studentNames[$id] = $st['ho_ten'];
+    $studentTermSummary[$id] = [
+        'ma_hoc_sinh' => $id,
+        'ho_ten'      => $st['ho_ten'],
+        'count_t'     => 0,
+        'count_h'     => 0,
+        'count_c'     => 0,
+        'mon_c'       => []
+    ];
 }
 
-// 4. Tổng hợp điểm & mức đạt
+// 4. Tổng hợp mức đạt môn học theo Thông tư 27 (Chỉ dùng T, H, C)
 $subjectStats = [];
 foreach ($targetSubjectCodes as $code) {
     $subjectStats[$code] = ['ten_mon' => $subjectMap[$code], 'T' => 0, 'H' => 0, 'C' => 0];
@@ -108,7 +117,6 @@ $totalPass = 0;
 $totalFail = 0;
 $countT = 0;
 $countC = 0;
-$termRecords = [];
 $studentGrades = [];
 
 if (!empty($targetSubjectCodes) && !empty($studentNames)) {
@@ -144,52 +152,155 @@ if (!empty($targetSubjectCodes) && !empty($studentNames)) {
             }
             if ($hk === $hoc_ky) {
                 $subjectStats[$mon][$muc]++;
-                if ($muc === 'T') $countT++;
-                if ($muc === 'C') {
+                if ($muc === 'T') {
+                    $countT++;
+                    $studentTermSummary[$hs]['count_t']++;
+                } elseif ($muc === 'H') {
+                    $studentTermSummary[$hs]['count_h']++;
+                } elseif ($muc === 'C') {
                     $totalFail++;
                     $countC++;
-                } else {
-                    $totalPass++;
+                    $studentTermSummary[$hs]['count_c']++;
+                    $studentTermSummary[$hs]['mon_c'][] = $subjectMap[$mon] ?? $mon;
                 }
 
-                $termRecords[] = [
-                    'ma_hoc_sinh' => $hs,
-                    'ho_ten'      => $studentNames[$hs] ?? $hs,
-                    'ten_mon'     => $subjectMap[$mon] ?? $mon,
-                    'diem'        => $diem !== null ? number_format($diem, 1) : '-',
-                    'muc'         => $muc
-                ];
+                if ($muc !== 'C') {
+                    $totalPass++;
+                }
             }
         }
 
-        $studentGrades[$hs][$mon][$hk] = ['muc' => $muc, 'diem' => $diem];
+        $studentGrades[$hs][$mon][$hk] = $muc;
     }
 }
 
-// 5. So sánh HK1 -> HK2
+// 4B. Lấy thêm dữ liệu Phẩm chất & Năng lực để tổng hợp tiến bộ toàn diện mọi mặt
+$holisticUp   = []; // [$hs][] = 'Phẩm chất: ...'
+$holisticDown = []; // [$hs][] = 'Năng lực: ...'
+$traitRankMap = ['C' => 1, 'Đ' => 2, 'D' => 2, 'T' => 3];
+
+if (!empty($studentNames)) {
+    $inStudents = "'" . implode("','", array_map(fn($s) => mysqli_real_escape_string($conn, $s), array_keys($studentNames))) . "'";
+
+    // Kiểm tra bảng danh_gia_pham_chat
+    $chkPC = mysqli_query($conn, "SHOW TABLES LIKE 'danh_gia_pham_chat'");
+    if ($chkPC && mysqli_num_rows($chkPC) > 0) {
+        $sql_pc = "
+            SELECT dgpc.ma_hoc_sinh, dgpc.ma_pham_chat, COALESCE(pc.ten_pham_chat, dgpc.ma_pham_chat) AS ten_pc, dgpc.hoc_ky, dgpc.muc_dat
+            FROM danh_gia_pham_chat dgpc
+            LEFT JOIN pham_chat pc ON dgpc.ma_pham_chat = pc.ma_pham_chat
+            WHERE dgpc.ma_nam = ? AND dgpc.ma_hoc_sinh IN ($inStudents)
+        ";
+        $stmt_pc = @mysqli_prepare($conn, $sql_pc);
+        if ($stmt_pc) {
+            mysqli_stmt_bind_param($stmt_pc, "s", $nam_hoc);
+            mysqli_stmt_execute($stmt_pc);
+            $pcMap = [];
+            foreach (mysqli_fetch_all(mysqli_stmt_get_result($stmt_pc), MYSQLI_ASSOC) as $row) {
+                $hk = strtoupper(trim($row['hoc_ky']));
+                $pcMap[$row['ma_hoc_sinh']][$row['ma_pham_chat']]['name'] = $row['ten_pc'];
+                $pcMap[$row['ma_hoc_sinh']][$row['ma_pham_chat']][$hk] = mb_strtoupper(trim((string)$row['muc_dat']), 'UTF-8');
+            }
+            foreach ($pcMap as $hs => $items) {
+                foreach ($items as $item) {
+                    if (isset($item['HK1'], $item['HK2'])) {
+                        $r1 = $traitRankMap[$item['HK1']] ?? 0;
+                        $r2 = $traitRankMap[$item['HK2']] ?? 0;
+                        if ($r1 > 0 && $r2 > 0) {
+                            if ($r2 > $r1) $holisticUp[$hs][] = "PC: {$item['name']} ({$item['HK1']}→{$item['HK2']})";
+                            elseif ($r2 < $r1) $holisticDown[$hs][] = "PC: {$item['name']} ({$item['HK1']}→{$item['HK2']})";
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Kiểm tra bảng danh_gia_nang_luc
+    $chkNL = mysqli_query($conn, "SHOW TABLES LIKE 'danh_gia_nang_luc'");
+    if ($chkNL && mysqli_num_rows($chkNL) > 0) {
+        $sql_nl = "
+            SELECT dgnl.ma_hoc_sinh, dgnl.ma_nang_luc, COALESCE(nl.ten_nang_luc, dgnl.ma_nang_luc) AS ten_nl, dgnl.hoc_ky, dgnl.muc_dat
+            FROM danh_gia_nang_luc dgnl
+            LEFT JOIN nang_luc nl ON dgnl.ma_nang_luc = nl.ma_nang_luc
+            WHERE dgnl.ma_nam = ? AND dgnl.ma_hoc_sinh IN ($inStudents)
+        ";
+        $stmt_nl = @mysqli_prepare($conn, $sql_nl);
+        if ($stmt_nl) {
+            mysqli_stmt_bind_param($stmt_nl, "s", $nam_hoc);
+            mysqli_stmt_execute($stmt_nl);
+            $nlMap = [];
+            foreach (mysqli_fetch_all(mysqli_stmt_get_result($stmt_nl), MYSQLI_ASSOC) as $row) {
+                $hk = strtoupper(trim($row['hoc_ky']));
+                $nlMap[$row['ma_hoc_sinh']][$row['ma_nang_luc']]['name'] = $row['ten_nl'];
+                $nlMap[$row['ma_hoc_sinh']][$row['ma_nang_luc']][$hk] = mb_strtoupper(trim((string)$row['muc_dat']), 'UTF-8');
+            }
+            foreach ($nlMap as $hs => $items) {
+                foreach ($items as $item) {
+                    if (isset($item['HK1'], $item['HK2'])) {
+                        $r1 = $traitRankMap[$item['HK1']] ?? 0;
+                        $r2 = $traitRankMap[$item['HK2']] ?? 0;
+                        if ($r1 > 0 && $r2 > 0) {
+                            if ($r2 > $r1) $holisticUp[$hs][] = "NL: {$item['name']} ({$item['HK1']}→{$item['HK2']})";
+                            elseif ($r2 < $r1) $holisticDown[$hs][] = "NL: {$item['name']} ({$item['HK1']}→{$item['HK2']})";
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 5. So sánh HK1 -> HK2 theo mức đạt & Tổng hợp học sinh tiến bộ toàn diện
 $rankMap = ['C' => 1, 'H' => 2, 'T' => 3];
 $trends = [];
 $improvedCount = 0;
 $declinedCount = 0;
 $stableCount   = 0;
 
-foreach ($studentGrades as $hs => $mons) {
+$holisticImprovedStudents = [];
+$holisticDeclinedStudents = [];
+
+$subjectTrendChart = [];
+foreach ($targetSubjectCodes as $code) {
+    $subjectTrendChart[$code] = [
+        'ten_mon' => $subjectMap[$code],
+        'up'      => 0,
+        'down'    => 0
+    ];
+}
+
+foreach ($students as $st) {
+    $hs = $st['ma_hoc_sinh'];
+    $mons = $studentGrades[$hs] ?? [];
+
+    $hsUpCount   = 0;
+    $hsDownCount = 0;
+    $hasPair     = false;
+    $upDetails   = [];
+    $downDetails = [];
+
     foreach ($mons as $mon => $terms) {
         if (isset($terms['HK1']) && isset($terms['HK2'])) {
-            $g1 = $terms['HK1'];
-            $g2 = $terms['HK2'];
-            $r1 = $rankMap[$g1['muc']] ?? 0;
-            $r2 = $rankMap[$g2['muc']] ?? 0;
+            $m1 = $terms['HK1'];
+            $m2 = $terms['HK2'];
+            $r1 = $rankMap[$m1] ?? 0;
+            $r2 = $rankMap[$m2] ?? 0;
+
+            if ($r1 === 0 || $r2 === 0) continue;
+            $hasPair = true;
 
             $trend = 'SAME';
-            if ($r2 > $r1 || ($r2 === $r1 && $g1['diem'] !== null && $g2['diem'] !== null && ($g2['diem'] - $g1['diem']) >= 1.0)) {
+            if ($r2 > $r1) {
                 $trend = 'UP';
-                $improvedCount++;
-            } elseif ($r2 < $r1 || ($r2 === $r1 && $g1['diem'] !== null && $g2['diem'] !== null && ($g1['diem'] - $g2['diem']) >= 1.0)) {
+                $hsUpCount++;
+                $upDetails[] = ($subjectMap[$mon] ?? $mon) . " ({$m1}→{$m2})";
+                if (isset($subjectTrendChart[$mon])) $subjectTrendChart[$mon]['up']++;
+            } elseif ($r2 < $r1) {
                 $trend = 'DOWN';
-                $declinedCount++;
-            } else {
-                $stableCount++;
+                $hsDownCount++;
+                $downDetails[] = ($subjectMap[$mon] ?? $mon) . " ({$m1}→{$m2})";
+                if (isset($subjectTrendChart[$mon])) $subjectTrendChart[$mon]['down']++;
             }
 
             if ($trend !== 'SAME') {
@@ -197,14 +308,47 @@ foreach ($studentGrades as $hs => $mons) {
                     'ma_hoc_sinh' => $hs,
                     'ho_ten'      => $studentNames[$hs] ?? $hs,
                     'ten_mon'     => $subjectMap[$mon] ?? $mon,
-                    'hk1_text'    => $g1['muc'] . ($g1['diem'] !== null ? " ({$g1['diem']})" : ''),
-                    'hk2_text'    => $g2['muc'] . ($g2['diem'] !== null ? " ({$g2['diem']})" : ''),
+                    'hk1_text'    => $m1,
+                    'hk2_text'    => $m2,
                     'trend'       => $trend
                 ];
             }
         }
     }
+
+    if ($hasPair) {
+        if ($hsDownCount > 0 && $hsDownCount >= $hsUpCount) {
+            $declinedCount++;
+        } elseif ($hsUpCount > 0) {
+            $improvedCount++;
+        } else {
+            $stableCount++;
+        }
+    }
+
+    // Tổng hợp mọi mặt (Môn học + Phẩm chất + Năng lực)
+    $allUp   = array_merge($upDetails, $holisticUp[$hs] ?? []);
+    $allDown = array_merge($downDetails, $holisticDown[$hs] ?? []);
+
+    if (!empty($allUp) && empty($allDown)) {
+        $holisticImprovedStudents[] = [
+            'ma_hoc_sinh' => $hs,
+            'ho_ten'      => $studentNames[$hs] ?? $hs,
+            'up_count'    => count($allUp),
+            'highlights'  => $allUp
+        ];
+    } elseif (!empty($allDown)) {
+        $holisticDeclinedStudents[] = [
+            'ma_hoc_sinh' => $hs,
+            'ho_ten'      => $studentNames[$hs] ?? $hs,
+            'down_count'  => count($allDown),
+            'highlights'  => $allDown
+        ];
+    }
 }
+
+usort($holisticImprovedStudents, fn($a, $b) => $b['up_count'] <=> $a['up_count']);
+usort($holisticDeclinedStudents, fn($a, $b) => $b['down_count'] <=> $a['down_count']);
 
 // 6. Chuyên cần (Chỉ dành cho GVCN)
 $attendanceData = null;
@@ -226,11 +370,11 @@ if ($is_cn) {
     if ($chkTable && mysqli_num_rows($chkTable) > 0 && !empty($studentAbsence)) {
         $inStudents = "'" . implode("','", array_map(fn($s) => mysqli_real_escape_string($conn, $s), array_keys($studentAbsence))) . "'";
         $sql_dd = "
-            SELECT ma_hoc_sinh, ngay_diem_danh, trang_thai
+            SELECT ma_hoc_sinh, ngay, trang_thai
             FROM diem_danh
             WHERE ma_nam = ? AND ma_hoc_sinh IN ($inStudents)
               AND LOWER(TRIM(trang_thai)) NOT IN ('có mặt', 'co mat', 'cm', '1')
-            ORDER BY ngay_diem_danh DESC
+            ORDER BY ngay ASC
         ";
         $stmt_dd = @mysqli_prepare($conn, $sql_dd);
         if ($stmt_dd) {
@@ -241,7 +385,7 @@ if ($is_cn) {
             foreach ($rows_dd as $d) {
                 $hs = $d['ma_hoc_sinh'];
                 $stText = mb_strtolower(trim($d['trang_thai']));
-                $month = (int)date('n', strtotime($d['ngay_diem_danh']));
+                $month = (int)date('n', strtotime($d['ngay']));
                 if (isset($monthlyAbsence[$month])) {
                     $monthlyAbsence[$month]++;
                 }
@@ -252,7 +396,7 @@ if ($is_cn) {
                     } else {
                         $studentAbsence[$hs]['co_phep']++;
                     }
-                    $studentAbsence[$hs]['ngay_nghi'][] = date('d/m/Y', strtotime($d['ngay_diem_danh'])) . " ({$d['trang_thai']})";
+                    $studentAbsence[$hs]['ngay_nghi'][] = date('d/m/Y', strtotime($d['ngay'])) . " ({$d['trang_thai']})";
                 }
             }
         }
@@ -268,19 +412,22 @@ if ($is_cn) {
 }
 
 echo json_encode([
-    'status'         => 'success',
-    'is_cn'          => $is_cn,
-    'subjects'       => $allowed_subjects,
-    'total_students' => count($students),
-    'pass_fail'      => ['pass' => $totalPass, 'fail' => $totalFail],
-    'count_t'        => $countT,
-    'count_c'        => $countC,
-    'subject_stats'  => array_values($subjectStats),
-    'term_records'   => $termRecords,
-    'term_compare'   => $termCompare,
-    'improved_count' => $improvedCount,
-    'declined_count' => $declinedCount,
-    'stable_count'   => $stableCount,
-    'trends'         => $trends,
-    'attendance'     => $attendanceData
+    'status'              => 'success',
+    'is_cn'               => $is_cn,
+    'subjects'            => $allowed_subjects,
+    'total_students'      => count($students),
+    'pass_fail'           => ['pass' => $totalPass, 'fail' => $totalFail],
+    'count_t'             => $countT,
+    'count_c'             => $countC,
+    'subject_stats'       => array_values($subjectStats),
+    'student_summary'     => ['students' => array_values($studentTermSummary)],
+    'term_compare'        => $termCompare,
+    'subject_trend_chart' => array_values($subjectTrendChart),
+    'improved_count'      => $improvedCount,
+    'declined_count'      => $declinedCount,
+    'stable_count'        => $stableCount,
+    'holistic_improved'   => $holisticImprovedStudents,
+    'holistic_declined'   => $holisticDeclinedStudents,
+    'trends'              => $trends,
+    'attendance'          => $attendanceData
 ], JSON_UNESCAPED_UNICODE);

@@ -120,7 +120,7 @@ $hasActiveFilter = ($searchKeyword !== '' || $genderFilter !== '' || $letterFilt
                 </div>
 
                 <div class="col-lg-4 col-md-8 col-sm-6">
-                    <label for="filterSearch" class="form-label fw-semibold text-navy-dark">Tìm theo họ tên / mã HS</label>
+                    <label for="filterSearch" class="form-label fw-semibold text-navy-dark">Tìm kiếm</label>
                     <input
                         type="text"
                         id="filterSearch"
