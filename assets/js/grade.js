@@ -11,23 +11,113 @@ document.addEventListener("DOMContentLoaded", function() {
     const btnLuuDiem = document.getElementById('btnLuuDiem');
     const btnExport = document.getElementById('btnExport');
     const importExcel = document.getElementById('importExcel');
+    const btnImportTrigger = document.querySelector('button[onclick*="importExcel"]');
 
     let currentLop = selectLop.value;
     let currentMon = '';
     let dsHocSinh = [];
+    let daChotLop = false;
     let hinhThucMonHienTai = '';
 
-    // Kho gợi ý nhận xét PCNL từ CSDL theo từng tiêu chí:
-    // { "PC01": { "T": [{text, count}, ...], "Đ": [...] }, "NL01": { ... } }
     let suggestionPool = {};
-    let criteriaMeta = []; // Danh sách tiêu chí từ DB: [{ma_pcnl: 'PC01', ten_pcnl: 'Yêu nước'}, ...]
+    let criteriaMeta = [];
     let isLoadingSuggestions = false;
     let activePopoverInput = null;
     let popoverEl = null;
+    let alertAutoHideTimer = null;
+
+    // Tạo hoặc lấy khối thông báo Alert đồng bộ hệ thống (1 khối có màu, bo góc nhẹ, không viền)
+    function getAlertBox() {
+        let box = document.getElementById('gradeAlertBox');
+        if (!box && bangDiemCard && bangDiemCard.parentNode) {
+            box = document.createElement('div');
+            box.id = 'gradeAlertBox';
+            box.className = 'd-none mb-4';
+            bangDiemCard.parentNode.insertBefore(box, bangDiemCard);
+        }
+        return box;
+    }
+
+    function showAlert(type, message, autoHideMs = 0, detailItems = []) {
+        const alertBox = getAlertBox();
+        if (!alertBox) return;
+        if (alertAutoHideTimer) {
+            clearTimeout(alertAutoHideTimer);
+            alertAutoHideTimer = null;
+        }
+
+        const alertCls = {
+            danger:  'alert-danger',
+            warning: 'alert-warning',
+            success: 'alert-success',
+            info:    'alert-info'
+        }[type] || 'alert-info';
+
+        let detailHtml = '';
+        if (Array.isArray(detailItems) && detailItems.length > 0) {
+            const lis = detailItems.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+            detailHtml = `<ul class="mb-0 mt-2 ps-3 small" style="max-height: 170px; overflow-y: auto;">${lis}</ul>`;
+        }
+
+        alertBox.className = `alert ${alertCls} alert-dismissible fade show rounded-3 shadow-sm mb-4`;
+        alertBox.innerHTML = `
+            <div class="fw-bold">${escapeHtml(message)}</div>
+            ${detailHtml}
+            <button type="button" class="btn-close shadow-none" data-bs-dismiss="alert" aria-label="Đóng"></button>
+        `;
+        alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        if (autoHideMs > 0) {
+            alertAutoHideTimer = setTimeout(() => hideAlert(), autoHideMs);
+        }
+    }
+
+    function hideAlert() {
+        const alertBox = document.getElementById('gradeAlertBox');
+        if (!alertBox) return;
+        alertBox.className = 'd-none mb-4';
+        alertBox.innerHTML = '';
+    }
+
+    // =========================================================================
+    // TỰ ĐỘNG GIÃN CHIỀU CAO Ô NHẬN XÉT THEO NỘI DUNG
+    // =========================================================================
+    function autoResizeTextarea(el) {
+        if (!el) return;
+        el.style.height = 'auto';
+        const minH = el.classList.contains('pcnl-crit-input') ? 36 : 38;
+        el.style.height = Math.max(el.scrollHeight, minH) + 'px';
+    }
+
+    function bindAutoResizeToContainer(container) {
+        if (!container) return;
+        container.querySelectorAll('textarea.input-nx, textarea.pcnl-crit-input').forEach(ta => {
+            autoResizeTextarea(ta);
+            if (!ta.dataset.resizeBound) {
+                ta.dataset.resizeBound = '1';
+                ta.addEventListener('input', () => autoResizeTextarea(ta));
+                ta.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        ta.blur();
+                    }
+                });
+            }
+        });
+    }
+
+    window.addEventListener('resize', () => {
+        document.querySelectorAll('textarea.input-nx, textarea.pcnl-crit-input').forEach(autoResizeTextarea);
+    });
 
     const isPcnlPage = () => (pageType === 'quality' || pageType === 'ability');
 
-    // Lấy danh sách tiêu chí mặc định nếu backend chưa trả về criteriaMeta
+    function isStudentLocked(hsId) {
+        if (daChotLop) return true;
+        const hsObj = dsHocSinh.find(item => String(item.ma_hs) === String(hsId));
+        return hsObj ? Number(hsObj.da_chot) === 1 : false;
+    }
+
     function getCriteriaList() {
         if (criteriaMeta && criteriaMeta.length > 0) return criteriaMeta;
         if (pageType === 'quality') {
@@ -55,6 +145,68 @@ document.addEventListener("DOMContentLoaded", function() {
         return String(str ?? '').replace(/[&<>"']/g, m => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         })[m]);
+    }
+
+    // =========================================================================
+    // CHUẨN HÓA ĐIỂM SỐ (CHẤM/PHẨY -> LÀM TRÒN SỐ NGUYÊN 0 - 10)
+    // =========================================================================
+    function formatRoundedScore(rawVal) {
+        if (rawVal === undefined || rawVal === null) return '';
+        let s = String(rawVal).trim().replace(/,/g, '.');
+        if (!s || s === '.') return '';
+
+        // Nhập tắt không dấu chấm: 45 -> 4.5, 475 -> 4.75, 100 -> 10
+        if (/^\d{2,}$/.test(s)) {
+            if (s === '10' || /^100+$/.test(s)) {
+                s = '10';
+            } else {
+                s = s[0] + '.' + s.slice(1);
+            }
+        }
+
+        let num = parseFloat(s);
+        if (isNaN(num)) return '';
+        if (num < 0) num = 0;
+        if (num > 10) num = 10;
+
+        return String(Math.round(num));
+    }
+
+    // =========================================================================
+    // CẬP NHẬT GIAO DIỆN KHÓA KHI HỌC BẠ ĐÃ KÝ CHỐT
+    // =========================================================================
+    function updateLockBannerAndControls() {
+        const cardBody = bangDiemCard.querySelector('.card-body');
+        if (!cardBody) return;
+
+        let lockBanner = document.getElementById('hocBaLockedBanner');
+        if (!lockBanner) {
+            lockBanner = document.createElement('div');
+            lockBanner.id = 'hocBaLockedBanner';
+            lockBanner.className = 'px-3 py-2 small fw-semibold border-bottom d-none';
+            lockBanner.style.backgroundColor = 'var(--status-warning-bg)';
+            lockBanner.style.color = 'var(--status-warning)';
+            cardBody.insertBefore(lockBanner, cardBody.firstChild);
+        }
+
+        const lockedCount = dsHocSinh.filter(hs => Number(hs.da_chot) === 1).length;
+        const allLocked = dsHocSinh.length > 0 && lockedCount === dsHocSinh.length;
+
+        if (allLocked) {
+            lockBanner.textContent = 'Học bạ của lớp này đã được ký chốt. Dữ liệu điểm và nhận xét đã bị khóa, không thể nhập hoặc chỉnh sửa.';
+            lockBanner.classList.remove('d-none');
+            if (btnLuuDiem) btnLuuDiem.classList.add('d-none');
+            if (btnImportTrigger) btnImportTrigger.classList.add('d-none');
+        } else if (lockedCount > 0) {
+            lockBanner.textContent = `Có ${lockedCount}/${dsHocSinh.length} học sinh đã ký chốt học bạ. Các dòng đã chốt đã được khóa chỉnh sửa.`;
+            lockBanner.classList.remove('d-none');
+            if (btnLuuDiem) btnLuuDiem.classList.remove('d-none');
+            if (btnImportTrigger) btnImportTrigger.classList.remove('d-none');
+        } else {
+            lockBanner.classList.add('d-none');
+            if (btnLuuDiem) btnLuuDiem.classList.remove('d-none');
+            if (btnImportTrigger) btnImportTrigger.classList.remove('d-none');
+        }
     }
 
     // =========================================================================
@@ -96,7 +248,6 @@ document.addEventListener("DOMContentLoaded", function() {
         return ['T', 'Đ', 'C'].includes(val) ? val : '';
     }
 
-    // Cập nhật màu sắc trạng thái cho từng ô mức đạt (T/Đ/C) của học sinh
     function updatePcnlCellColors(hsId, stage) {
         if (!isPcnlPage()) return;
         const prefix = (stage === 'giua_ky') ? 'gk' : 'ck';
@@ -121,7 +272,6 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    // Cập nhật danh sách gạch đầu dòng trên ô bảng chính & đồng bộ màu ô mức đạt
     function updateRowSummaryDisplay(hsId, stage) {
         const prefix = (stage === 'giua_ky') ? 'gk' : 'ck';
         const summaryBox = tbody.querySelector(`.pcnl-summary-trigger[data-hs="${hsId}"][data-summary="${stage}"]`);
@@ -141,9 +291,8 @@ document.addEventListener("DOMContentLoaded", function() {
         updatePcnlCellColors(hsId, stage);
     }
 
-    // Khi giáo viên đổi mức đạt (T/Đ/C) của 1 tiêu chí -> tự điền gợi ý top 1 nếu ô nhận xét tiêu chí đó đang trống
     function handleSingleCriterionChanged(hsId, stage, maPcnl) {
-        if (!isPcnlPage()) return;
+        if (!isPcnlPage() || isStudentLocked(hsId)) return;
         const prefix = (stage === 'giua_ky') ? 'gk' : 'ck';
         const hiddenInp = tbody.querySelector(`input[data-hs="${hsId}"][data-field="nx_${prefix}_${maPcnl}"]`);
         if (!hiddenInp) return;
@@ -178,7 +327,7 @@ document.addEventListener("DOMContentLoaded", function() {
     function positionSuggestionPopover() {
         if (!popoverEl || !activePopoverInput || popoverEl.style.display === 'none') return;
         const rect = activePopoverInput.getBoundingClientRect();
-        const popWidth = popoverEl.offsetWidth || 460;
+        const popWidth = popoverEl.offsetWidth || 520;
         const popHeight = popoverEl.offsetHeight || 300;
 
         let left = rect.right - popWidth;
@@ -196,9 +345,8 @@ document.addEventListener("DOMContentLoaded", function() {
         popoverEl.style.top = `${top}px`;
     }
 
-    // Hiển thị danh sách câu mẫu ngay khi click/focus vào ô input của tiêu chí
     function openSampleDropdownForRow(rowDiv, hsId, stage) {
-        if (!popoverEl) return;
+        if (!popoverEl || isStudentLocked(hsId)) return;
         popoverEl.querySelectorAll('.pcnl-sample-dropdown').forEach(d => d.remove());
 
         const code = rowDiv.dataset.code;
@@ -228,6 +376,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 const sItem = samples[parseInt(this.dataset.idx, 10)];
                 if (sItem && targetInput) {
                     targetInput.value = sItem.text;
+                    autoResizeTextarea(targetInput);
                     targetInput.dispatchEvent(new Event('input'));
                 }
                 drop.remove();
@@ -241,7 +390,12 @@ document.addEventListener("DOMContentLoaded", function() {
         if (!popoverEl || !summaryInput) return;
 
         const hsId = summaryInput.dataset.hs;
-        const stage = summaryInput.dataset.summary; // 'giua_ky' | 'cuoi_ky'
+        if (isStudentLocked(hsId)) {
+            hideSuggestionPopover();
+            return;
+        }
+
+        const stage = summaryInput.dataset.summary;
         const prefix = (stage === 'giua_ky') ? 'gk' : 'ck';
         const stageLabel = (stage === 'giua_ky') ? 'Giữa học kỳ' : 'Cuối học kỳ';
         const hsObj = dsHocSinh.find(item => String(item.ma_hs) === String(hsId));
@@ -264,7 +418,7 @@ document.addEventListener("DOMContentLoaded", function() {
                             ${levelText}
                         </span>
                     </div>
-                    <input type="text" class="pcnl-crit-input" data-code="${c.ma_pcnl}" value="${escapeHtml(val)}">
+                    <textarea rows="1" class="pcnl-crit-input" data-code="${c.ma_pcnl}">${escapeHtml(val)}</textarea>
                 </div>
             `;
         }).join('');
@@ -275,7 +429,7 @@ document.addEventListener("DOMContentLoaded", function() {
                     ${escapeHtml(hsName)} <span class="badge bg-secondary ms-1">${stageLabel}</span>
                 </div>
                 <button type="button" class="pcnl-btn-autofill" id="btnPopoverAutoFill">
-                    <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Điền gợi ý tất cả
+                    Điền gợi ý tất cả
                 </button>
             </div>
             <div class="pcnl-sug-body">${rowsHtml}</div>
@@ -285,9 +439,9 @@ document.addEventListener("DOMContentLoaded", function() {
             </div>
         `;
 
-        // Đồng bộ 2 chiều & tự bật list câu mẫu khi click/focus vào từng ô input
         popoverEl.querySelectorAll('.pcnl-crit-input').forEach(inp => {
             const rowDiv = inp.closest('.pcnl-crit-row');
+            autoResizeTextarea(inp);
 
             inp.addEventListener('focus', function() {
                 openSampleDropdownForRow(rowDiv, hsId, stage);
@@ -299,6 +453,7 @@ document.addEventListener("DOMContentLoaded", function() {
             });
 
             inp.addEventListener('input', function() {
+                autoResizeTextarea(this);
                 const code = this.dataset.code;
                 const hiddenInp = tbody.querySelector(`input[data-hs="${hsId}"][data-field="nx_${prefix}_${code}"]`);
                 if (hiddenInp) {
@@ -307,6 +462,7 @@ document.addEventListener("DOMContentLoaded", function() {
                     if (this.value.trim() === '') hiddenInp.dataset.lastAuto = '';
                 }
                 updateRowSummaryDisplay(hsId, stage);
+                positionSuggestionPopover();
             });
 
             inp.addEventListener('keydown', function(e) {
@@ -314,11 +470,12 @@ document.addEventListener("DOMContentLoaded", function() {
                     const openDrop = popoverEl.querySelector('.pcnl-sample-dropdown');
                     if (openDrop) openDrop.remove();
                     else hideSuggestionPopover();
+                } else if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
                 }
             });
         });
 
-        // Nút "Điền gợi ý tất cả"
         const btnAutoFill = popoverEl.querySelector('#btnPopoverAutoFill');
         if (btnAutoFill) {
             btnAutoFill.addEventListener('click', function() {
@@ -327,6 +484,7 @@ document.addEventListener("DOMContentLoaded", function() {
                     const level = getStudentCriteriaLevel(hsId, stage, code);
                     if (inp.value.trim() === '' && level && suggestionPool[code] && suggestionPool[code][level]?.length > 0) {
                         inp.value = suggestionPool[code][level][0].text;
+                        autoResizeTextarea(inp);
                         inp.dispatchEvent(new Event('input'));
                     }
                 });
@@ -347,6 +505,9 @@ document.addEventListener("DOMContentLoaded", function() {
 
     function showSuggestionPopover(summaryInput) {
         if (!isPcnlPage()) return;
+        const hsId = summaryInput.dataset.hs;
+        if (isStudentLocked(hsId)) return;
+
         initSuggestionPopover();
         activePopoverInput = summaryInput;
         popoverEl.style.display = 'block';
@@ -362,13 +523,18 @@ document.addEventListener("DOMContentLoaded", function() {
         if (!isPcnlPage()) return;
         initSuggestionPopover();
 
-        // Đánh dấu dữ liệu đã có sẵn từ CSDL
         tbody.querySelectorAll('.hidden-pcnl-nx').forEach(hInp => {
             hInp.dataset.manual = hInp.value.trim() !== '' ? '1' : '0';
             hInp.dataset.lastAuto = '';
         });
 
         tbody.querySelectorAll('.pcnl-summary-trigger').forEach(sumInp => {
+            const hsId = sumInp.dataset.hs;
+            if (isStudentLocked(hsId)) {
+                sumInp.style.pointerEvents = 'none';
+                sumInp.style.opacity = '0.75';
+                return;
+            }
             sumInp.addEventListener('click', function() {
                 showSuggestionPopover(this);
             });
@@ -377,11 +543,12 @@ document.addEventListener("DOMContentLoaded", function() {
             });
         });
 
-        // Cập nhật summary ban đầu cho tất cả học sinh
         const criteria = getCriteriaList();
         dsHocSinh.forEach(hs => {
             ['giua_ky', 'cuoi_ky'].forEach(stage => {
-                criteria.forEach(c => handleSingleCriterionChanged(hs.ma_hs, stage, c.ma_pcnl));
+                if (!isStudentLocked(hs.ma_hs)) {
+                    criteria.forEach(c => handleSingleCriterionChanged(hs.ma_hs, stage, c.ma_pcnl));
+                }
                 updateRowSummaryDisplay(hs.ma_hs, stage);
             });
         });
@@ -416,14 +583,15 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     selectLop.addEventListener('change', function() {
+        hideAlert();
         currentLop = this.value;
         updateStepperLinks();
         if (pageType === 'subject') loadMonHocTabs();
         else loadDanhSach();
     });
 
-    groupHocKy.forEach(btn => btn.addEventListener('change', () => { updateStepperLinks(); loadDanhSach(); }));
-    selectDotNhap.addEventListener('change', () => { updateStepperLinks(); loadDanhSach(); });
+    groupHocKy.forEach(btn => btn.addEventListener('change', () => { hideAlert(); updateStepperLinks(); loadDanhSach(); }));
+    selectDotNhap.addEventListener('change', () => { hideAlert(); updateStepperLinks(); loadDanhSach(); });
 
     if (currentLop) {
         updateStepperLinks();
@@ -465,6 +633,7 @@ document.addEventListener("DOMContentLoaded", function() {
                     monHocTabs.appendChild(li);
 
                     li.querySelector('a').addEventListener('click', function() {
+                        hideAlert();
                         document.querySelectorAll('.custom-tabs .nav-link').forEach(a => a.classList.remove('active'));
                         this.classList.add('active');
                         currentMon = this.getAttribute('data-mon');
@@ -491,7 +660,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         hideSuggestionPopover();
         bangDiemCard.classList.remove('d-none');
-        tbody.innerHTML = '<tr><td colspan="25" class="text-center py-4"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải dữ liệu...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="25" class="text-center py-4 text-muted">Đang tải dữ liệu...</td></tr>';
         isLoadingSuggestions = true;
         
         const hk = document.querySelector('input[name="btnHocKy"]:checked').value;
@@ -509,8 +678,10 @@ document.addEventListener("DOMContentLoaded", function() {
             isLoadingSuggestions = false;
             if(res.status === 'success') {
                 dsHocSinh = res.data;
+                daChotLop = Boolean(res.da_chot_lop);
                 suggestionPool = res.suggestions || {};
                 if (res.criteria) criteriaMeta = res.criteria;
+                updateLockBannerAndControls();
                 renderTable();
             } else {
                 tbody.innerHTML = `<tr><td colspan="25" class="text-center text-danger py-4">${res.message}</td></tr>`;
@@ -521,21 +692,42 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    function createSelectHtml(type, currentValue, hsId, colIndex, dataField) {
+    function createSelectHtml(type, currentValue, hsId, colIndex, dataField, isLocked = false) {
         const val = currentValue ? currentValue.toUpperCase() : '';
         const listId = `datalist_${type}_${hsId}_${colIndex}`; 
         const opts = (type === 'subject') ? '<option value="T"><option value="H"><option value="C">' : '<option value="T"><option value="Đ"><option value="C">';
+        const disabledAttr = isLocked ? 'disabled readonly' : '';
         return `
-            <input list="${listId}" type="text" maxlength="1" data-hs="${hsId}" data-field="${dataField}" oninput="this.value = this.value.toUpperCase()" class="custom-select-grade fw-bold grade-text-color val-input" value="${val}">
+            <input list="${listId}" type="text" maxlength="1" data-hs="${hsId}" data-field="${dataField}" class="custom-select-grade fw-bold grade-text-color val-input" value="${val}" ${disabledAttr}>
             <datalist id="${listId}">${opts}</datalist>
         `;
     }
 
+    // Chuẩn hóa 1 ký tự mức đạt được đồng nhất giữa Môn học và PCNL
+    function normalizeSingleGradeChar(rawChar, type) {
+        const ch = String(rawChar || '').trim().toUpperCase();
+        if (!ch) return '';
+        if (type === 'subject') {
+            if (ch === '1' || ch === 'T') return 'T';
+            if (ch === '2' || ch === 'H') return 'H';
+            if (ch === '3' || ch === 'C') return 'C';
+            return '';
+        } else {
+            if (ch === '1' || ch === 'T') return 'T';
+            if (ch === '2' || ch === 'D' || ch === 'Đ') return 'Đ';
+            if (ch === '3' || ch === 'C') return 'C';
+            return '';
+        }
+    }
+
     function attachKeydownEvents() {
+        // 1. SỰ KIỆN CHO Ô MỨC ĐẠT ĐƯỢC (MÔN HỌC & PCNL ĐỒNG NHẤT)
         document.querySelectorAll('.custom-select-grade').forEach(input => {
+            if (input.disabled) return;
+
             const triggerPcnlCheck = () => {
                 if (!isPcnlPage()) return;
-                const field = input.getAttribute('data-field') || ''; // VD: gk_PC01 hoặc ck_NL03
+                const field = input.getAttribute('data-field') || '';
                 const hsId = input.getAttribute('data-hs');
                 const parts = field.split('_');
                 if (parts.length === 2) {
@@ -545,25 +737,95 @@ document.addEventListener("DOMContentLoaded", function() {
             };
 
             input.addEventListener('keydown', function(e) {
+                if (e.ctrlKey || e.metaKey || e.altKey) return;
                 const key = e.key.toUpperCase();
-                if(key === 'ARROWDOWN' || key === 'ARROWUP' || key === 'ENTER' || key === 'TAB') return;
+                if (key === 'ARROWDOWN' || key === 'ARROWUP' || key === 'ENTER' || key === 'TAB') return;
                 e.preventDefault(); 
-                if (pageType === 'subject') {
-                    if (key === '1' || key === 'T') this.value = 'T';
-                    else if (key === '2' || key === 'H') this.value = 'H';
-                    else if (key === '3' || key === 'C') this.value = 'C';
-                    else if (key === 'BACKSPACE' || key === 'DELETE') this.value = '';
+
+                if (key === 'BACKSPACE' || key === 'DELETE') {
+                    this.value = '';
                 } else {
-                    if (key === '1' || key === 'T') this.value = 'T';
-                    else if (key === '2' || key === 'D' || key === 'Đ') this.value = 'Đ';
-                    else if (key === '3' || key === 'C') this.value = 'C';
-                    else if (key === 'BACKSPACE' || key === 'DELETE') this.value = '';
+                    const mapped = normalizeSingleGradeChar(key, pageType);
+                    if (mapped !== '') {
+                        this.value = mapped;
+                    }
                 }
                 triggerPcnlCheck();
             });
 
-            input.addEventListener('input', triggerPcnlCheck);
+            // Xử lý khi chọn từ Datalist hoặc dán (Paste)
+            input.addEventListener('input', function() {
+                const raw = this.value.trim();
+                if (raw === '') {
+                    triggerPcnlCheck();
+                    return;
+                }
+                const lastChar = raw.slice(-1);
+                this.value = normalizeSingleGradeChar(lastChar, pageType);
+                triggerPcnlCheck();
+            });
+
             input.addEventListener('change', triggerPcnlCheck);
+        });
+
+        // 2. SỰ KIỆN CHO Ô ĐIỂM SỐ KTĐK (CHỈ NHẬN SỐ & DẤU CHẤM/PHẨY, TỰ LÀM TRÒN SỐ NGUYÊN)
+        document.querySelectorAll('.input-diem-so').forEach(input => {
+            if (input.disabled) return;
+
+            input.addEventListener('keydown', function(e) {
+                if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+                const navKeys = ['Backspace', 'Delete', 'Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+                if (navKeys.includes(e.key)) return;
+
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    this.value = formatRoundedScore(this.value);
+                    this.blur();
+                    return;
+                }
+
+                // Chỉ cho phép chữ số 0-9 và 1 dấu chấm hoặc dấu phẩy (chặn dấu -, +, e, chữ cái, ký tự đặc biệt)
+                if (/^[0-9]$/.test(e.key)) {
+                    return;
+                }
+
+                if (e.key === '.' || e.key === ',') {
+                    const selStart = this.selectionStart ?? 0;
+                    const selEnd = this.selectionEnd ?? 0;
+                    const remaining = this.value.slice(0, selStart) + this.value.slice(selEnd);
+                    if (!remaining.includes('.') && !remaining.includes(',')) {
+                        return;
+                    }
+                }
+
+                e.preventDefault();
+            });
+
+            // Lọc sạch ký tự không hợp lệ nếu người dùng dán (paste) hoặc gõ bộ gõ tiếng Việt
+            input.addEventListener('input', function() {
+                let cleaned = this.value.replace(/[^0-9.,]/g, '');
+                let hasSep = false;
+                let result = '';
+                for (const ch of cleaned) {
+                    if (ch === '.' || ch === ',') {
+                        if (!hasSep) {
+                            result += ch;
+                            hasSep = true;
+                        }
+                    } else {
+                        result += ch;
+                    }
+                }
+                if (this.value !== result) {
+                    this.value = result;
+                }
+            });
+
+            // Tự động làm tròn lên số nguyên không thập phân ngay khi nhập xong (rời ô)
+            input.addEventListener('blur', function() {
+                this.value = formatRoundedScore(this.value);
+            });
         });
     }
 
@@ -592,8 +854,8 @@ document.addEventListener("DOMContentLoaded", function() {
                     ${(dot==='all' || dot==='cuoi_ky') ? `<th colspan="${hasDiem ? 3 : 2}">Cuối học kỳ ${romanHk}</th>` : ''}
                 </tr>
                 <tr>
-                    ${(dot==='all' || dot==='giua_ky') ? '<th>Mức đạt được</th><th>Nhận xét GK</th>' : ''}
-                    ${(dot==='all' || dot==='cuoi_ky') ? `<th>Mức đạt được</th>${hasDiem ? '<th>Điểm KTĐK</th>' : ''}<th>Nhận xét</th>` : ''}
+                    ${(dot==='all' || dot==='giua_ky') ? '<th>Mức đạt được</th><th style="min-width: 280px;">Nhận xét GK</th>' : ''}
+                    ${(dot==='all' || dot==='cuoi_ky') ? `<th>Mức đạt được</th>${hasDiem ? '<th>Điểm KTĐK</th>' : ''}<th style="min-width: 280px;">Nhận xét</th>` : ''}
                 </tr>
             `;
             tbody.innerHTML = '';
@@ -603,26 +865,32 @@ document.addEventListener("DOMContentLoaded", function() {
             }
 
             dsHocSinh.forEach((hs, idx) => {
+                const isLocked = isStudentLocked(hs.ma_hs);
+                const disabledAttr = isLocked ? 'disabled readonly' : '';
                 const tr = document.createElement('tr');
+                if (isLocked) tr.style.opacity = '0.82';
+
+                let lockedBadge = isLocked ? `<span class="ms-1 small fw-semibold text-secondary">(Đã chốt)</span>` : '';
+
                 let html = `
                     <td class="fw-bold align-middle">${idx + 1}</td>
                     <td class="text-start align-middle">
-                        <div class="fw-bold student-name">${hs.ho} ${hs.ten}</div>
+                        <div class="fw-bold student-name">${hs.ho} ${hs.ten}${lockedBadge}</div>
                         <div style="font-size: 0.75rem;" class="text-muted">${hs.ma_hs}</div>
                     </td>
                 `;
                 if (dot==='all' || dot==='giua_ky') {
                     html += `
-                        <td class="align-middle">${createSelectHtml('subject', hs.muc_dat_gk, hs.ma_hs, 'gk1', 'muc_dat_gk')}</td>
-                        <td class="align-middle"><input type="text" data-hs="${hs.ma_hs}" data-field="nx_gk" class="input-nx text-muted val-input" value="${escapeHtml(hs.nx_gk || '')}"></td>
+                        <td class="align-middle">${createSelectHtml('subject', hs.muc_dat_gk, hs.ma_hs, 'gk1', 'muc_dat_gk', isLocked)}</td>
+                        <td class="align-middle"><textarea rows="1" data-hs="${hs.ma_hs}" data-field="nx_gk" class="input-nx val-input" ${disabledAttr}>${escapeHtml(hs.nx_gk || '')}</textarea></td>
                     `;
                 }
                 if (dot==='all' || dot==='cuoi_ky') {
-                    let val_diem_ck = (hs.diem_ck !== null && hs.diem_ck !== undefined && hs.diem_ck !== '') ? Math.round(Number(hs.diem_ck)) : '';
+                    let val_diem_ck = formatRoundedScore(hs.diem_ck);
                     html += `
-                        <td class="align-middle">${createSelectHtml('subject', hs.muc_dat_ck, hs.ma_hs, 'ck2', 'muc_dat_ck')}</td>
-                        ${hasDiem ? `<td class="align-middle"><input type="number" min="0" max="10" step="1" data-hs="${hs.ma_hs}" data-field="diem_ck" class="fw-bold grade-text-color val-input" value="${val_diem_ck}"></td>` : ''}
-                        <td class="align-middle"><input type="text" data-hs="${hs.ma_hs}" data-field="nx_ck" class="input-nx text-muted val-input" value="${escapeHtml(hs.nx_ck || '')}"></td>
+                        <td class="align-middle">${createSelectHtml('subject', hs.muc_dat_ck, hs.ma_hs, 'ck2', 'muc_dat_ck', isLocked)}</td>
+                        ${hasDiem ? `<td class="align-middle"><input type="text" inputmode="decimal" maxlength="5" data-hs="${hs.ma_hs}" data-field="diem_ck" class="fw-bold grade-text-color val-input input-diem-so" value="${val_diem_ck}" ${disabledAttr}></td>` : ''}
+                        <td class="align-middle"><textarea rows="1" data-hs="${hs.ma_hs}" data-field="nx_ck" class="input-nx val-input" ${disabledAttr}>${escapeHtml(hs.nx_ck || '')}</textarea></td>
                     `;
                 }
                 tr.innerHTML = html;
@@ -642,8 +910,8 @@ document.addEventListener("DOMContentLoaded", function() {
                     ${(dot==='all' || dot==='cuoi_ky') ? `<th colspan="${colCount+1}">Cuối học kỳ ${romanHk}</th>` : ''}
                 </tr>
                 <tr>
-                    ${(dot==='all' || dot==='giua_ky') ? thCols + '<th style="min-width: 300px;">Nhận xét GK</th>' : ''}
-                    ${(dot==='all' || dot==='cuoi_ky') ? thCols + '<th style="min-width: 300px;">Nhận xét</th>' : ''}
+                    ${(dot==='all' || dot==='giua_ky') ? thCols + '<th style="min-width: 340px;">Nhận xét GK</th>' : ''}
+                    ${(dot==='all' || dot==='cuoi_ky') ? thCols + '<th style="min-width: 340px;">Nhận xét</th>' : ''}
                 </tr>
             `;
             tbody.innerHTML = '';
@@ -653,11 +921,16 @@ document.addEventListener("DOMContentLoaded", function() {
             }
 
             dsHocSinh.forEach((hs, idx) => {
+                const isLocked = isStudentLocked(hs.ma_hs);
                 const tr = document.createElement('tr');
+                if (isLocked) tr.style.opacity = '0.82';
+
+                let lockedBadge = isLocked ? `<span class="ms-1 small fw-semibold text-secondary">(Đã chốt)</span>` : '';
+
                 let html = `
                     <td class="fw-bold align-middle">${idx + 1}</td>
                     <td class="text-start align-middle" style="min-width: 185px;">
-                        <div class="fw-bold student-name">${hs.ho} ${hs.ten}</div>
+                        <div class="fw-bold student-name">${hs.ho} ${hs.ten}${lockedBadge}</div>
                         <div style="font-size: 0.75rem;" class="text-muted">${hs.ma_hs}</div>
                     </td>
                 `;
@@ -666,15 +939,13 @@ document.addEventListener("DOMContentLoaded", function() {
                     criteria.forEach((c, i) => {
                         const fieldGrade = `gk_${c.ma_pcnl}`;
                         const fieldNx = `nx_gk_${c.ma_pcnl}`;
-                        html += `<td class="align-middle">${createSelectHtml(pageType, hs[fieldGrade], hs.ma_hs, 'gk_'+i, fieldGrade)}</td>`;
+                        html += `<td class="align-middle">${createSelectHtml(pageType, hs[fieldGrade], hs.ma_hs, 'gk_'+i, fieldGrade, isLocked)}</td>`;
                         hiddenInputsGk += `<input type="hidden" data-hs="${hs.ma_hs}" data-field="${fieldNx}" class="val-input hidden-pcnl-nx" value="${escapeHtml(hs[fieldNx] || '')}">`;
                     });
                     html += `
-                        <td class="align-middle" style="min-width: 300px;">
+                        <td class="align-middle" style="min-width: 340px;">
                             <div class="pcnl-nx-wrap">
                                 <div tabindex="0" data-hs="${hs.ma_hs}" data-summary="giua_ky" class="pcnl-summary-box pcnl-summary-trigger"></div>
-                               
-                                <i class="fa-solid fa-wand-magic-sparkles pcnl-nx-badge-icon" aria-hidden="true"></i>
                             </div>
                             ${hiddenInputsGk}
                         </td>
@@ -685,15 +956,13 @@ document.addEventListener("DOMContentLoaded", function() {
                     criteria.forEach((c, i) => {
                         const fieldGrade = `ck_${c.ma_pcnl}`;
                         const fieldNx = `nx_ck_${c.ma_pcnl}`;
-                        html += `<td class="align-middle">${createSelectHtml(pageType, hs[fieldGrade], hs.ma_hs, 'ck_'+i, fieldGrade)}</td>`;
+                        html += `<td class="align-middle">${createSelectHtml(pageType, hs[fieldGrade], hs.ma_hs, 'ck_'+i, fieldGrade, isLocked)}</td>`;
                         hiddenInputsCk += `<input type="hidden" data-hs="${hs.ma_hs}" data-field="${fieldNx}" class="val-input hidden-pcnl-nx" value="${escapeHtml(hs[fieldNx] || '')}">`;
                     });
                     html += `
-                        <td class="align-middle" style="min-width: 300px;">
+                        <td class="align-middle" style="min-width: 340px;">
                             <div class="pcnl-nx-wrap">
                                 <div tabindex="0" data-hs="${hs.ma_hs}" data-summary="cuoi_ky" class="pcnl-summary-box pcnl-summary-trigger"></div>
-                               
-                                <i class="fa-solid fa-wand-magic-sparkles pcnl-nx-badge-icon" aria-hidden="true"></i>
                             </div>
                             ${hiddenInputsCk}
                         </td>
@@ -705,10 +974,11 @@ document.addEventListener("DOMContentLoaded", function() {
         }
         attachKeydownEvents();
         attachPcnlSuggestionEvents();
+        bindAutoResizeToContainer(tbody);
     }
 
     // ==========================================
-    // HÀM CHUẨN HÓA DỮ LIỆU IMPORT EXCEL
+    // HÀM CHUẨN HÓA DỮ LIỆU IMPORT EXCEL (GIỮ NGUYÊN LOGIC GỐC)
     // ==========================================
     function normalizeMucDatImport(rawVal, type) {
         if (rawVal === undefined || rawVal === null) return '';
@@ -732,26 +1002,7 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     function normalizeDiemImport(rawVal) {
-        if (rawVal === undefined || rawVal === null) return '';
-        let s = String(rawVal).trim().replace(/,/g, '.');
-        if (!s) return '';
-
-        // Nếu nhập liền không có dấu thập phân (VD: 95 -> 9.5, 80 -> 8.0, 100 -> 10)
-        if (/^\d{2,3}$/.test(s)) {
-            let intVal = parseInt(s, 10);
-            if (intVal > 10 && intVal <= 100) {
-                s = String(intVal / 10);
-            }
-        }
-
-        let num = parseFloat(s);
-        if (isNaN(num)) return '';
-        if (num < 0) num = 0;
-        if (num > 10) num = 10;
-
-        // Làm tròn về bước 0.5 (VD: 9.3 -> 9.5, 9.2 -> 9, 8.75 -> 9)
-        let rounded = Math.round(num * 2) / 2;
-        return String(rounded);
+        return formatRoundedScore(rawVal);
     }
 
     function parseBulletComments(rawText, criteriaCount) {
@@ -759,7 +1010,6 @@ document.addEventListener("DOMContentLoaded", function() {
         const text = String(rawText).trim();
         if (!text) return [];
 
-        // Tách theo từng dòng (hỗ trợ xuống dòng \n hoặc trường hợp viết liền " - ")
         let lines = text.split(/\r?\n/)
             .map(l => l.trim())
             .filter(l => l !== '');
@@ -768,7 +1018,6 @@ document.addEventListener("DOMContentLoaded", function() {
             lines = lines[0].split(/\s+(?=-\s*)/).map(l => l.trim()).filter(Boolean);
         }
 
-        // Loại bỏ ký tự gạch đầu dòng "- " ở đầu mỗi dòng, giữ nguyên thứ tự từ trên xuống dưới
         return lines.slice(0, criteriaCount).map(l => l.replace(/^[-•–—]\s*/, '').trim());
     }
 
@@ -776,8 +1025,9 @@ document.addEventListener("DOMContentLoaded", function() {
     // 1. XUẤT EXCEL 
     // ==========================================
     btnExport.addEventListener('click', function() {
+        hideAlert();
         if (typeof XLSX === 'undefined' || dsHocSinh.length === 0) {
-            alert("Không có dữ liệu để xuất hoặc chưa tải thư viện Excel!");
+            showAlert('warning', 'Không có dữ liệu để xuất hoặc chưa tải thư viện Excel!');
             return;
         }
 
@@ -861,16 +1111,24 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 
     // ==========================================
-    // 2. IMPORT EXCEL
+    // 2. IMPORT EXCEL (GIỮ NGUYÊN LOGIC CHUẨN HÓA GỐC + BÁO LỖI DÒNG SAI)
     // ==========================================
     importExcel.addEventListener('change', function(e) {
+        hideAlert();
         if (dsHocSinh.length === 0) {
-            alert("Vui lòng chọn lớp để tải danh sách học sinh trước khi import!");
+            showAlert('warning', 'Vui lòng chọn lớp để tải danh sách học sinh trước khi import!');
+            importExcel.value = "";
+            return;
+        }
+
+        if (daChotLop) {
+            showAlert('danger', 'Học bạ lớp này đã được ký chốt, không thể nhập dữ liệu!');
             importExcel.value = "";
             return;
         }
 
         const file = e.target.files[0];
+        if (!file) return;
         const reader = new FileReader();
 
         reader.onload = function(e) {
@@ -882,42 +1140,83 @@ document.addEventListener("DOMContentLoaded", function() {
             let startRow = 4; 
             let headers = jsonData[startRow];
             if(!headers || headers[1] !== "Mã HS") {
-                alert("File không đúng định dạng mẫu. Vui lòng Xuất Excel để lấy mẫu chuẩn.");
+                showAlert('danger', 'File không đúng định dạng mẫu. Vui lòng Xuất Excel để lấy mẫu chuẩn.');
+                importExcel.value = "";
                 return;
             }
 
             let dot = selectDotNhap.value;
             const criteria = isPcnlPage() ? getCriteriaList() : [];
             let importData = [];
+            let formatErrors = [];
+
+            const subjectFieldLabels = {
+                muc_dat_gk: 'Mức đạt GK',
+                nx_gk: 'Nhận xét GK',
+                muc_dat_ck: 'Mức đạt CK',
+                diem_ck: 'Điểm KTĐK',
+                nx_ck: 'Nhận xét CK'
+            };
 
             for (let i = startRow + 1; i < jsonData.length; i++) {
                 let row = jsonData[i];
-                if (!row || !row[1]) continue;
+                const excelRowNum = i + 1;
+                if (!row || row.every(cell => cell === undefined || cell === null || String(cell).trim() === '')) {
+                    continue;
+                }
 
-                const maHsExcel = String(row[1]).trim();
+                const maHsExcel = row[1] !== undefined && row[1] !== null ? String(row[1]).trim() : '';
+                if (!maHsExcel) {
+                    formatErrors.push(`Dòng ${excelRowNum}: Thiếu Mã học sinh (đã bỏ qua dòng).`);
+                    continue;
+                }
+
+                if (isStudentLocked(maHsExcel)) continue;
+
                 const firstInp = tbody.querySelector(`.val-input[data-hs="${maHsExcel}"]`);
-                if (!firstInp) continue;
+                if (!firstInp) {
+                    formatErrors.push(`Dòng ${excelRowNum} (${maHsExcel}): Mã học sinh không thuộc lớp hiện tại (đã bỏ qua dòng).`);
+                    continue;
+                }
 
                 const targetTr = firstInp.closest('tr');
                 let rowObj = { ma_hs: maHsExcel, ho: row[2], ten: row[3] };
                 let colIdx = 4;
+                let rowInvalidCols = [];
 
                 if (pageType === 'subject') {
                     targetTr.querySelectorAll('.val-input').forEach(inp => {
                         let field = inp.getAttribute('data-field');
                         let raw = row[colIdx++];
+                        const rawStr = (raw !== undefined && raw !== null) ? String(raw).trim() : '';
+                        const colName = subjectFieldLabels[field] || field;
+
                         if (field === 'muc_dat_gk' || field === 'muc_dat_ck') {
-                            rowObj[field] = normalizeMucDatImport(raw, 'subject');
+                            const normalized = normalizeMucDatImport(raw, 'subject');
+                            rowObj[field] = normalized;
+                            if (rawStr !== '' && normalized === '') {
+                                rowInvalidCols.push(`${colName} ("${rawStr}")`);
+                            }
                         } else if (field === 'diem_ck') {
-                            rowObj[field] = normalizeDiemImport(raw);
+                            const normalized = normalizeDiemImport(raw);
+                            rowObj[field] = normalized;
+                            if (rawStr !== '' && normalized === '') {
+                                rowInvalidCols.push(`${colName} ("${rawStr}")`);
+                            }
                         } else {
-                            rowObj[field] = raw !== undefined && raw !== null ? String(raw).trim() : '';
+                            rowObj[field] = rawStr;
                         }
                     });
                 } else {
                     if (dot==='all' || dot==='giua_ky') {
                         criteria.forEach(c => {
-                            rowObj[`gk_${c.ma_pcnl}`] = normalizeMucDatImport(row[colIdx++], pageType);
+                            const raw = row[colIdx++];
+                            const rawStr = (raw !== undefined && raw !== null) ? String(raw).trim() : '';
+                            const normalized = normalizeMucDatImport(raw, pageType);
+                            rowObj[`gk_${c.ma_pcnl}`] = normalized;
+                            if (rawStr !== '' && normalized === '') {
+                                rowInvalidCols.push(`GK_${c.ten_pcnl} ("${rawStr}")`);
+                            }
                         });
                         const gkComments = parseBulletComments(row[colIdx++], criteria.length);
                         criteria.forEach((c, idx) => {
@@ -926,7 +1225,13 @@ document.addEventListener("DOMContentLoaded", function() {
                     }
                     if (dot==='all' || dot==='cuoi_ky') {
                         criteria.forEach(c => {
-                            rowObj[`ck_${c.ma_pcnl}`] = normalizeMucDatImport(row[colIdx++], pageType);
+                            const raw = row[colIdx++];
+                            const rawStr = (raw !== undefined && raw !== null) ? String(raw).trim() : '';
+                            const normalized = normalizeMucDatImport(raw, pageType);
+                            rowObj[`ck_${c.ma_pcnl}`] = normalized;
+                            if (rawStr !== '' && normalized === '') {
+                                rowInvalidCols.push(`CK_${c.ten_pcnl} ("${rawStr}")`);
+                            }
                         });
                         const ckComments = parseBulletComments(row[colIdx++], criteria.length);
                         criteria.forEach((c, idx) => {
@@ -934,11 +1239,23 @@ document.addEventListener("DOMContentLoaded", function() {
                         });
                     }
                 }
+
+                if (rowInvalidCols.length > 0) {
+                    const hsName = [row[2], row[3]].filter(Boolean).join(' ').trim();
+                    const labelHs = hsName ? `${maHsExcel} - ${hsName}` : maHsExcel;
+                    formatErrors.push(`Dòng ${excelRowNum} (${labelHs}): Sai định dạng tại ${rowInvalidCols.join(', ')} (đã để trống ô sai).`);
+                }
+
                 importData.push(rowObj);
             }
 
             if (importData.length === 0) {
-                alert("Không tìm thấy dữ liệu học sinh hợp lệ khớp với lớp hiện tại!");
+                showAlert(
+                    'danger',
+                    'Không tìm thấy dữ liệu học sinh chưa chốt hợp lệ khớp với lớp hiện tại!',
+                    0,
+                    formatErrors
+                );
                 importExcel.value = "";
                 return;
             }
@@ -956,10 +1273,23 @@ document.addEventListener("DOMContentLoaded", function() {
             fetch('../ajax_grade.php', { method: 'POST', body: formData })
             .then(res => res.json())
             .then(res => {
-                alert(res.message);
-                if (res.status === 'success') loadDanhSach();
+                if (res.status === 'success') {
+                    if (formatErrors.length > 0) {
+                        showAlert(
+                            'warning',
+                            `${res.message} Có ${formatErrors.length} dòng bị sai định dạng (các ô sai đã được để trống):`,
+                            0,
+                            formatErrors
+                        );
+                    } else {
+                        showAlert('success', res.message, 4000);
+                    }
+                    loadDanhSach();
+                } else {
+                    showAlert('danger', res.message, 0, formatErrors);
+                }
             }).catch(() => {
-                alert("Lỗi khi xử lý file import.");
+                showAlert('danger', 'Lỗi khi xử lý file import.');
             });
             importExcel.value = ""; 
         };
@@ -970,21 +1300,38 @@ document.addEventListener("DOMContentLoaded", function() {
     // 3. LƯU DỮ LIỆU
     // ==========================================
     btnLuuDiem.addEventListener('click', function() {
+        hideAlert();
         if (dsHocSinh.length === 0) return;
+
+        if (daChotLop) {
+            showAlert('danger', 'Học bạ đã được ký chốt, không thể chỉnh sửa điểm!');
+            return;
+        }
 
         let saveData = [];
         const rows = tbody.querySelectorAll('tr');
         rows.forEach((tr, index) => {
-            let rowObj = { ma_hs: dsHocSinh[index].ma_hs };
+            const maHs = dsHocSinh[index].ma_hs;
+            if (isStudentLocked(maHs)) return;
+
+            let rowObj = { ma_hs: maHs };
             let inputs = tr.querySelectorAll('.val-input');
             inputs.forEach(inp => {
+                if (inp.classList.contains('input-diem-so')) {
+                    inp.value = formatRoundedScore(inp.value);
+                }
                 rowObj[inp.getAttribute('data-field')] = inp.value.trim();
             });
             saveData.push(rowObj);
         });
 
+        if (saveData.length === 0) {
+            showAlert('warning', 'Tất cả học sinh trong danh sách đã được ký chốt học bạ!');
+            return;
+        }
+
         const originalBtnText = btnLuuDiem.innerHTML;
-        btnLuuDiem.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu...';
+        btnLuuDiem.innerHTML = 'Đang lưu...';
         btnLuuDiem.disabled = true;
 
         const hk = document.querySelector('input[name="btnHocKy"]:checked').value;
@@ -1007,21 +1354,25 @@ document.addEventListener("DOMContentLoaded", function() {
             }
         })
         .then(res => {
-            alert(res.message);
-            if (res.status === 'success' && isPcnlPage()) {
-                if (res.suggestions) suggestionPool = res.suggestions;
-                tbody.querySelectorAll('.hidden-pcnl-nx').forEach(nxInp => {
-                    if (nxInp.value.trim() !== '') {
-                        nxInp.dataset.manual = '1';
-                        nxInp.dataset.lastAuto = '';
-                    }
-                });
+            if (res.status === 'success') {
+                showAlert('success', res.message, 4000);
+                if (isPcnlPage()) {
+                    if (res.suggestions) suggestionPool = res.suggestions;
+                    tbody.querySelectorAll('.hidden-pcnl-nx').forEach(nxInp => {
+                        if (nxInp.value.trim() !== '') {
+                            nxInp.dataset.manual = '1';
+                            nxInp.dataset.lastAuto = '';
+                        }
+                    });
+                }
+            } else {
+                showAlert('danger', res.message);
             }
             btnLuuDiem.innerHTML = originalBtnText;
             btnLuuDiem.disabled = false;
         }).catch(err => {
             console.error(err);
-            alert("Lỗi kết nối khi lưu dữ liệu: " + err.message);
+            showAlert('danger', 'Lỗi kết nối khi lưu dữ liệu: ' + err.message);
             btnLuuDiem.innerHTML = originalBtnText;
             btnLuuDiem.disabled = false;
         });

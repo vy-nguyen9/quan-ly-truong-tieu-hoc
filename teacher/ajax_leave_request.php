@@ -1,8 +1,9 @@
 <?php
 session_start();
-require_once '../config/database.php';
-
+date_default_timezone_set('Asia/Ho_Chi_Minh');
 header('Content-Type: application/json; charset=utf-8');
+require_once '../config/database.php';
+mysqli_query($conn, "SET time_zone = '+07:00'");
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['status' => 'error', 'message' => 'Phương thức không hợp lệ.']);
@@ -10,86 +11,34 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 if (!isset($_SESSION['user_id'])) {
-    echo json_encode(['status' => 'error', 'message' => 'Phiên đăng nhập hết hạn.']);
+    echo json_encode(['status' => 'error', 'message' => 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.']);
     exit;
 }
 
 $ma_gv = $_SESSION['user_id'];
-$ma_loai_nghi = trim($_POST['ma_loai_nghi_phep'] ?? '');
-$loai_nghi_khac = trim($_POST['loai_nghi_khac'] ?? '');
-$tuNgay = $_POST['tuNgay'] ?? '';
-$denNgay = $_POST['denNgay'] ?? '';
-$lyDo = trim($_POST['lyDo'] ?? '');
-$gvDayThay = trim($_POST['gvDayThay'] ?? '');
+$action = trim($_POST['action'] ?? 'create');
 
-// Validate cơ bản
-if (empty($ma_loai_nghi) || empty($tuNgay) || empty($denNgay) || empty($lyDo)) {
-    echo json_encode(['status' => 'error', 'message' => 'Vui lòng điền đầy đủ thông tin bắt buộc.']);
-    exit;
-}
-
-if (strtotime($tuNgay) > strtotime($denNgay)) {
-    echo json_encode(['status' => 'error', 'message' => 'Ngày bắt đầu không được lớn hơn ngày kết thúc.']);
-    exit;
-}
-
-// Kiểm tra mã loại nghỉ phép có tồn tại trong CSDL không (tránh hardcode)
-$stmt_loai = mysqli_prepare($conn, "SELECT loai_nghi_phep FROM loai_nghi_phep WHERE ma_loai_nghi_phep = ?");
-mysqli_stmt_bind_param($stmt_loai, "s", $ma_loai_nghi);
-mysqli_stmt_execute($stmt_loai);
-$res_loai = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_loai));
-
-if (!$res_loai) {
-    echo json_encode(['status' => 'error', 'message' => 'Loại nghỉ phép không hợp lệ.']);
-    exit;
-}
-
-// Nếu tên loại nghỉ là "Khác" -> bắt buộc nhập tên loại nghỉ khác và ghép vào đầu lý do
-if (mb_strtolower(trim($res_loai['loai_nghi_phep']), 'UTF-8') === 'khác') {
-    if (empty($loai_nghi_khac)) {
-        echo json_encode(['status' => 'error', 'message' => 'Vui lòng nhập tên loại nghỉ phép khác.']);
-        exit;
-    }
-    $lyDo = "[" . $loai_nghi_khac . "] " . $lyDo;
-}
-
-// Ghi chú thêm người dạy thay vào lý do để BGH xem xét phân công vào bảng day_thay sau khi duyệt
-if (!empty($gvDayThay)) {
-    $lyDo .= " | Đề xuất GV dạy thay: " . $gvDayThay;
-}
-
-// Kiểm tra trùng thời gian với đơn đang "Chờ duyệt" hoặc "Đã duyệt"
-$sql_check = "
-    SELECT ma_don FROM don_xin_nghi 
-    WHERE ma_can_bo = ? 
-      AND trang_thai IN ('cho duyet', 'da duyet') 
-      AND (tu_ngay <= ? AND den_ngay >= ?)
-";
-$stmt_check = mysqli_prepare($conn, $sql_check);
-mysqli_stmt_bind_param($stmt_check, "sss", $ma_gv, $denNgay, $tuNgay);
-mysqli_stmt_execute($stmt_check);
-$result_check = mysqli_stmt_get_result($stmt_check);
-
-if (mysqli_num_rows($result_check) > 0) {
-    echo json_encode(['status' => 'error', 'message' => 'Bạn đã có đơn xin nghỉ phép đang chờ duyệt hoặc đã duyệt trùng với khoảng thời gian này!']);
-    exit;
-}
-
-// Xử lý Upload file đính kèm (lưu vào cột tai_lieu_dinh_kem)
-$tai_lieu_path = null;
-if (isset($_FILES['fileDinhKem']) && $_FILES['fileDinhKem']['error'] === UPLOAD_ERR_OK) {
-    $file = $_FILES['fileDinhKem'];
-    $allowed_ext = ['pdf', 'jpg', 'jpeg', 'png'];
-    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-
-    if (!in_array($ext, $allowed_ext)) {
-        echo json_encode(['status' => 'error', 'message' => 'Chỉ chấp nhận file định dạng PDF, JPG, PNG.']);
-        exit;
+/**
+ * Hàm hỗ trợ upload file đính kèm (tùy chọn)
+ */
+function handleFileUpload($fileInputName, $ma_gv) {
+    if (!isset($_FILES[$fileInputName]) || $_FILES[$fileInputName]['error'] === UPLOAD_ERR_NO_FILE) {
+        return ['status' => 'none', 'path' => null];
     }
 
+    if ($_FILES[$fileInputName]['error'] !== UPLOAD_ERR_OK) {
+        return ['status' => 'error', 'message' => 'Lỗi tải tệp lên hệ thống.'];
+    }
+
+    $file = $_FILES[$fileInputName];
     if ($file['size'] > 5 * 1024 * 1024) {
-        echo json_encode(['status' => 'error', 'message' => 'Kích thước file tối đa là 5MB.']);
-        exit;
+        return ['status' => 'error', 'message' => 'Kích thước tệp vượt quá giới hạn 5MB.'];
+    }
+
+    $allowed_ext = ['jpg', 'jpeg', 'png', 'pdf', 'doc', 'docx'];
+    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, $allowed_ext)) {
+        return ['status' => 'error', 'message' => 'Định dạng tệp không hợp lệ (Chỉ chấp nhận JPG, PNG, PDF, DOC, DOCX).'];
     }
 
     $upload_dir = '../uploads/leave_docs/';
@@ -98,22 +47,200 @@ if (isset($_FILES['fileDinhKem']) && $_FILES['fileDinhKem']['error'] === UPLOAD_
     }
 
     $new_filename = 'DOC_' . $ma_gv . '_' . date('YmdHis') . '_' . rand(100, 999) . '.' . $ext;
-    $destination = $upload_dir . $new_filename;
+    $target_path = $upload_dir . $new_filename;
 
-    if (move_uploaded_file($file['tmp_name'], $destination)) {
-        $tai_lieu_path = $destination;
-    } else {
-        echo json_encode(['status' => 'error', 'message' => 'Không thể tải lên tài liệu đính kèm.']);
-        exit;
+    if (move_uploaded_file($file['tmp_name'], $target_path)) {
+        return ['status' => 'uploaded', 'path' => $target_path];
     }
+
+    return ['status' => 'error', 'message' => 'Không thể lưu tệp đính kèm lên máy chủ.'];
 }
 
+// =========================================================================
+// TRƯỜNG HỢP 1: XÓA ĐƠN XIN NGHỈ (Cho phép khi trang_thai = 'cho duyet' hoặc 'tu choi')
+// =========================================================================
+if ($action === 'delete') {
+    $ma_don = trim($_POST['ma_don'] ?? '');
+    if (empty($ma_don)) {
+        echo json_encode(['status' => 'error', 'message' => 'Mã đơn không hợp lệ.']);
+        exit;
+    }
+
+    $stmt_check = mysqli_prepare($conn, "SELECT trang_thai, tai_lieu_dinh_kem FROM don_xin_nghi WHERE ma_don = ? AND ma_can_bo = ?");
+    mysqli_stmt_bind_param($stmt_check, "ss", $ma_don, $ma_gv);
+    mysqli_stmt_execute($stmt_check);
+    $don = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_check));
+
+    if (!$don) {
+        echo json_encode(['status' => 'error', 'message' => 'Không tìm thấy đơn xin nghỉ hoặc bạn không có quyền thao tác.']);
+        exit;
+    }
+
+    $trang_thai_hien_tai = strtolower(trim($don['trang_thai']));
+    if (!in_array($trang_thai_hien_tai, ['cho duyet', 'tu choi'])) {
+        echo json_encode(['status' => 'error', 'message' => 'Đơn đã được duyệt, không thể xóa!']);
+        exit;
+    }
+
+    $stmt_del = mysqli_prepare($conn, "DELETE FROM don_xin_nghi WHERE ma_don = ? AND ma_can_bo = ? AND trang_thai IN ('cho duyet', 'tu choi')");
+    mysqli_stmt_bind_param($stmt_del, "ss", $ma_don, $ma_gv);
+
+    if (mysqli_stmt_execute($stmt_del) && mysqli_stmt_affected_rows($stmt_del) > 0) {
+        if (!empty($don['tai_lieu_dinh_kem']) && file_exists($don['tai_lieu_dinh_kem'])) {
+            @unlink($don['tai_lieu_dinh_kem']);
+        }
+        echo json_encode(['status' => 'success', 'message' => 'Đã xóa đơn xin nghỉ thành công!']);
+    } else {
+        echo json_encode(['status' => 'error', 'message' => 'Không thể xóa đơn. Vui lòng tải lại trang và thử lại.']);
+    }
+    exit;
+}
+
+// =========================================================================
+// VALIDATE DỮ LIỆU CHUNG CHO TẠO MỚI (CREATE) VÀ CẬP NHẬT (UPDATE)
+// =========================================================================
+$ma_loai_nghi = trim($_POST['ma_loai_nghi_phep'] ?? '');
+$tuNgay = trim($_POST['tuNgay'] ?? '');
+$denNgay = trim($_POST['denNgay'] ?? '');
+$lyDo = trim($_POST['lyDo'] ?? '');
+
+if (empty($ma_loai_nghi) || empty($tuNgay) || empty($denNgay)) {
+    echo json_encode(['status' => 'error', 'message' => 'Vui lòng chọn loại nghỉ phép và khoảng thời gian nghỉ.']);
+    exit;
+}
+
+$dtTu = DateTime::createFromFormat('Y-m-d', $tuNgay);
+$dtDen = DateTime::createFromFormat('Y-m-d', $denNgay);
+if (!$dtTu || $dtTu->format('Y-m-d') !== $tuNgay || !$dtDen || $dtDen->format('Y-m-d') !== $denNgay) {
+    echo json_encode(['status' => 'error', 'message' => 'Định dạng ngày nghỉ không hợp lệ.']);
+    exit;
+}
+
+$today = date('Y-m-d');
+if ($tuNgay < $today) {
+    echo json_encode(['status' => 'error', 'message' => 'Ngày bắt đầu nghỉ phải từ hôm nay (' . date('d/m/Y') . ') trở về sau!']);
+    exit;
+}
+
+if ($denNgay < $tuNgay) {
+    echo json_encode(['status' => 'error', 'message' => 'Đến ngày phải lớn hơn hoặc bằng ngày bắt đầu nghỉ!']);
+    exit;
+}
+
+$stmt_loai = mysqli_prepare($conn, "SELECT loai_nghi_phep FROM loai_nghi_phep WHERE ma_loai_nghi_phep = ?");
+mysqli_stmt_bind_param($stmt_loai, "s", $ma_loai_nghi);
+mysqli_stmt_execute($stmt_loai);
+if (!mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_loai))) {
+    echo json_encode(['status' => 'error', 'message' => 'Loại nghỉ phép không hợp lệ.']);
+    exit;
+}
+
+// =========================================================================
+// TRƯỜNG HỢP 2: CẬP NHẬT ĐƠN XIN NGHỈ (Chỉ cho phép khi trang_thai = 'cho duyet')
+// =========================================================================
+if ($action === 'update') {
+    $ma_don = trim($_POST['ma_don'] ?? '');
+    if (empty($ma_don)) {
+        echo json_encode(['status' => 'error', 'message' => 'Thiếu mã đơn cần cập nhật.']);
+        exit;
+    }
+
+    $stmt_check = mysqli_prepare($conn, "SELECT trang_thai, tai_lieu_dinh_kem FROM don_xin_nghi WHERE ma_don = ? AND ma_can_bo = ?");
+    mysqli_stmt_bind_param($stmt_check, "ss", $ma_don, $ma_gv);
+    mysqli_stmt_execute($stmt_check);
+    $don = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_check));
+
+    if (!$don) {
+        echo json_encode(['status' => 'error', 'message' => 'Không tìm thấy đơn xin nghỉ.']);
+        exit;
+    }
+
+    if (strtolower(trim($don['trang_thai'])) !== 'cho duyet') {
+        echo json_encode(['status' => 'error', 'message' => 'Đơn đã được duyệt hoặc từ chối, không thể chỉnh sửa!']);
+        exit;
+    }
+
+    // Kiểm tra trùng ngày với các đơn đã duyệt hoặc chờ duyệt khác
+    $sql_overlap = "SELECT tu_ngay, den_ngay, trang_thai FROM don_xin_nghi 
+                    WHERE ma_can_bo = ? AND ma_don != ? 
+                      AND trang_thai IN ('cho duyet', 'da duyet') 
+                      AND (tu_ngay <= ? AND den_ngay >= ?)
+                    LIMIT 1";
+    $stmt_ov = mysqli_prepare($conn, $sql_overlap);
+    mysqli_stmt_bind_param($stmt_ov, "ssss", $ma_gv, $ma_don, $denNgay, $tuNgay);
+    mysqli_stmt_execute($stmt_ov);
+    $ov_row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_ov));
+    if ($ov_row) {
+        $tt_label = (strtolower(trim($ov_row['trang_thai'])) === 'da duyet') ? 'đã được duyệt' : 'đang chờ duyệt';
+        $range_str = date('d/m/Y', strtotime($ov_row['tu_ngay'])) . ' - ' . date('d/m/Y', strtotime($ov_row['den_ngay']));
+        echo json_encode([
+            'status' => 'error',
+            'message' => "Khoảng thời gian này bị trùng với đơn {$tt_label} ({$range_str}) của bạn!"
+        ]);
+        exit;
+    }
+
+    $uploadResult = handleFileUpload('fileDinhKem', $ma_gv);
+    if ($uploadResult['status'] === 'error') {
+        echo json_encode(['status' => 'error', 'message' => $uploadResult['message']]);
+        exit;
+    }
+
+    $file_path = $don['tai_lieu_dinh_kem'];
+    if ($uploadResult['status'] === 'uploaded') {
+        if (!empty($file_path) && file_exists($file_path)) {
+            @unlink($file_path);
+        }
+        $file_path = $uploadResult['path'];
+    }
+
+    $sql_update = "UPDATE don_xin_nghi 
+                   SET ma_loai_nghi_phep = ?, tu_ngay = ?, den_ngay = ?, ly_do = ?, tai_lieu_dinh_kem = ? 
+                   WHERE ma_don = ? AND ma_can_bo = ? AND trang_thai = 'cho duyet'";
+    $stmt_upd = mysqli_prepare($conn, $sql_update);
+    mysqli_stmt_bind_param($stmt_upd, "sssssss", $ma_loai_nghi, $tuNgay, $denNgay, $lyDo, $file_path, $ma_don, $ma_gv);
+
+    if (mysqli_stmt_execute($stmt_upd)) {
+        echo json_encode(['status' => 'success', 'message' => 'Cập nhật đơn xin nghỉ thành công!']);
+    } else {
+        echo json_encode(['status' => 'error', 'message' => 'Lỗi hệ thống khi cập nhật đơn.']);
+    }
+    exit;
+}
+
+// =========================================================================
+// TRƯỜNG HỢP 3: TẠO MỚI ĐƠN XIN NGHỈ (CREATE)
+// =========================================================================
+$sql_check = "SELECT tu_ngay, den_ngay, trang_thai FROM don_xin_nghi 
+              WHERE ma_can_bo = ? 
+                AND trang_thai IN ('cho duyet', 'da duyet') 
+                AND (tu_ngay <= ? AND den_ngay >= ?)
+              LIMIT 1";
+$stmt_check = mysqli_prepare($conn, $sql_check);
+mysqli_stmt_bind_param($stmt_check, "sss", $ma_gv, $denNgay, $tuNgay);
+mysqli_stmt_execute($stmt_check);
+$conflict_row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_check));
+if ($conflict_row) {
+    $tt_label = (strtolower(trim($conflict_row['trang_thai'])) === 'da duyet') ? 'đã được duyệt' : 'đang chờ duyệt';
+    $range_str = date('d/m/Y', strtotime($conflict_row['tu_ngay'])) . ' - ' . date('d/m/Y', strtotime($conflict_row['den_ngay']));
+    echo json_encode([
+        'status' => 'error',
+        'message' => "Không thể tạo đơn! Khoảng thời gian này bị trùng với đơn {$tt_label} ({$range_str}) của bạn."
+    ]);
+    exit;
+}
+
+$uploadResult = handleFileUpload('fileDinhKem', $ma_gv);
+if ($uploadResult['status'] === 'error') {
+    echo json_encode(['status' => 'error', 'message' => $uploadResult['message']]);
+    exit;
+}
+$file_path = $uploadResult['path'];
+
 $trang_thai = 'cho duyet';
-$sql_insert = "
-    INSERT INTO don_xin_nghi 
-    (ma_don, ma_can_bo, ma_loai_nghi_phep, tu_ngay, den_ngay, ly_do, tai_lieu_dinh_kem, trang_thai, ngay_tao) 
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-";
+$sql_insert = "INSERT INTO don_xin_nghi 
+               (ma_don, ma_can_bo, ma_loai_nghi_phep, tu_ngay, den_ngay, ly_do, tai_lieu_dinh_kem, trang_thai, ngay_tao) 
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)";
 $stmt_insert = mysqli_prepare($conn, $sql_insert);
 
 $inserted = false;
@@ -124,7 +251,7 @@ for ($lan = 0; $lan < 8 && !$inserted; $lan++) {
     if ($lan > 0) {
         $ma_don = substr($ma_don, 0, 18) . str_pad((string)$lan, 2, '0', STR_PAD_LEFT);
     }
-    mysqli_stmt_bind_param($stmt_insert, "ssssssss", $ma_don, $ma_gv, $ma_loai_nghi, $tuNgay, $denNgay, $lyDo, $tai_lieu_path, $trang_thai);
+    mysqli_stmt_bind_param($stmt_insert, "ssssssss", $ma_don, $ma_gv, $ma_loai_nghi, $tuNgay, $denNgay, $lyDo, $file_path, $trang_thai);
     if (mysqli_stmt_execute($stmt_insert)) {
         $inserted = true;
     } else {
@@ -138,10 +265,9 @@ for ($lan = 0; $lan < 8 && !$inserted; $lan++) {
 if ($inserted) {
     echo json_encode(['status' => 'success', 'message' => 'Gửi đơn xin nghỉ phép thành công. Ban giám hiệu sẽ phản hồi sớm nhất!']);
 } else {
-    // Xóa file đã upload nếu insert DB thất bại
-    if ($tai_lieu_path && file_exists($tai_lieu_path)) {
-        unlink($tai_lieu_path);
+    if ($file_path && file_exists($file_path)) {
+        @unlink($file_path);
     }
     echo json_encode(['status' => 'error', 'message' => 'Lỗi lưu dữ liệu: ' . $last_error]);
 }
-?>
+exit;

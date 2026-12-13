@@ -1,6 +1,6 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
-require_once '../../config/database.php'; // <-- Chỉnh lại đường dẫn tới file kết nối $conn (mysqli) của bạn
+require_once '../../config/database.php';
 
 $action = $_REQUEST['action'] ?? '';
 
@@ -44,7 +44,7 @@ if ($action === 'suggest') {
     exit;
 }
 
-// 2. LƯU ĐÁNH GIÁ PHẨM CHẤT / NĂNG LỰC VÀO BẢNG danh_gia_pcnl
+// 2. LƯU ĐÁNH GIÁ PHẨM CHẤT / NĂNG LỰC VÀO BẢNG danh_gia_pcnl (CHẶN NẾU ĐÃ KÝ CHỐT HỌC BẠ)
 if ($action === 'save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $ma_nam = trim($_POST['ma_nam'] ?? '');
     $hoc_ky = trim($_POST['hoc_ky'] ?? '');
@@ -53,6 +53,16 @@ if ($action === 'save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($ma_nam === '' || $hoc_ky === '' || empty($danh_gia)) {
         echo json_encode(['success' => false, 'message' => 'Thiếu thông tin năm học, học kỳ hoặc dữ liệu đánh giá!']);
         exit;
+    }
+
+    // Lấy danh sách học sinh đã ký chốt học bạ (da_chot = 1)
+    $lockedMap = [];
+    $stmt_lock = $conn->prepare("SELECT ma_hoc_sinh FROM hoc_ba WHERE ma_nam = ? AND da_chot = 1");
+    $stmt_lock->bind_param("s", $ma_nam);
+    $stmt_lock->execute();
+    $res_lock = $stmt_lock->get_result();
+    while ($row = $res_lock->fetch_assoc()) {
+        $lockedMap[$row['ma_hoc_sinh']] = true;
     }
 
     $sql = "
@@ -67,7 +77,14 @@ if ($action === 'save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt = $conn->prepare($sql);
 
     $count = 0;
+    $skippedLocked = 0;
+
     foreach ($danh_gia as $ma_hs => $dots) {
+        if (isset($lockedMap[$ma_hs])) {
+            $skippedLocked++;
+            continue;
+        }
+
         $ds_ma_pc = array_unique(array_merge(
             array_keys($dots['giua_ky'] ?? []),
             array_keys($dots['cuoi_ky'] ?? [])
@@ -87,9 +104,22 @@ if ($action === 'save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    if ($count === 0 && $skippedLocked > 0) {
+        echo json_encode([
+            'success' => false,
+            'message' => 'Học bạ đã được ký chốt, không thể nhập hoặc chỉnh sửa đánh giá!'
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $msg = "Đã lưu thành công {$count} bản ghi đánh giá vào hệ thống!";
+    if ($skippedLocked > 0) {
+        $msg .= " (Đã bỏ qua {$skippedLocked} học sinh đã ký chốt học bạ).";
+    }
+
     echo json_encode([
         'success' => true,
-        'message' => "Đã lưu thành công {$count} bản ghi đánh giá vào hệ thống!"
+        'message' => $msg
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }

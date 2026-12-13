@@ -83,6 +83,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $errors = [];
 
+    $valid_addresses = [];
+    foreach ($loai_dc_list as $ldc) {
+        $ma_ldc  = $ldc['ma_loai_dia_chi'];
+        $ten_ldc = $ldc['ten_loai_dia_chi'] ?? ($ldc['ten_loai'] ?? 'Địa chỉ');
+        $addr    = $posted_addresses[$ma_ldc] ?? [];
+
+        $tinh  = !empty($addr['ma_tinh_thanh']) ? trim($addr['ma_tinh_thanh']) : '';
+        $xa    = !empty($addr['ma_xa_phuong']) ? trim($addr['ma_xa_phuong']) : '';
+        $sonha = trim($addr['so_nha'] ?? '');
+
+        if ($tinh === '' && $xa === '' && $sonha === '') {
+            continue;
+        }
+
+        $missing_fields = [];
+        if ($tinh === '')  $missing_fields[] = 'Tỉnh / Thành phố';
+        if ($xa === '')    $missing_fields[] = 'Quận / Huyện / Xã / Phường';
+        if ($sonha === '') $missing_fields[] = 'Số nhà, Tên đường, Thôn xóm';
+
+        if (!empty($missing_fields)) {
+            $errors[] = "Mục <strong>" . htmlspecialchars($ten_ldc) . "</strong> chưa nhập đầy đủ thông tin (còn thiếu: " . implode(', ', $missing_fields) . ").";
+        } else {
+            $valid_addresses[] = [
+                'ma_ldc' => $ma_ldc,
+                'tinh'   => $tinh,
+                'xa'     => $xa,
+                'sonha'  => $sonha
+            ];
+        }
+    }
+
     // Ảnh đại diện (Ưu tiên Base64 từ Cropper, dự phòng $_FILES)
     $anh_dai_dien_path = saveBase64Image(
         $_POST['cropped_avatar_base64'] ?? '',
@@ -101,7 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $anh_dai_dien_path = 'uploads/avatars/' . $newFileName;
             }
         } else {
-            $errors[] = "Ảnh đại diện chỉ nhận JPG, PNG, WEBP.";
+            $errors[] = "Ảnh đại diện chỉ nhận định dạng JPG, PNG, WEBP.";
         }
     }
 
@@ -138,28 +169,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new Exception(mysqli_stmt_error($stmt_del_dc));
             }
 
-            // Lưu từng loại địa chỉ
+            // Lưu từng loại địa chỉ hợp lệ
             $sql_ins_dc = "INSERT INTO dia_chi_chi_tiet (ma_nguoi_dung, ma_loai_dia_chi, ma_tinh_thanh, ma_xa_phuong, so_nha_ten_duong) VALUES (?, ?, ?, ?, ?)";
             $stmt_ins_dc = mysqli_prepare($conn, $sql_ins_dc);
 
-            foreach ($loai_dc_list as $ldc) {
-                $ma_ldc  = $ldc['ma_loai_dia_chi'];
-                $ten_ldc = $ldc['ten_loai_dia_chi'] ?? ($ldc['ten_loai'] ?? 'Địa chỉ');
-                $addr    = $posted_addresses[$ma_ldc] ?? [];
-
-                $tinh  = !empty($addr['ma_tinh_thanh']) ? trim($addr['ma_tinh_thanh']) : null;
-                $xa    = !empty($addr['ma_xa_phuong']) ? trim($addr['ma_xa_phuong']) : null;
-                $sonha = trim($addr['so_nha'] ?? '');
-
-                if ($tinh === null && $xa === null) {
-                    continue;
-                }
-
-                if ($tinh === null || $xa === null) {
-                    throw new Exception("Vui lòng chọn đầy đủ Tỉnh/Thành phố và Xã/Phường cho mục \"{$ten_ldc}\".");
-                }
-
-                mysqli_stmt_bind_param($stmt_ins_dc, "sssss", $ma_hs, $ma_ldc, $tinh, $xa, $sonha);
+            foreach ($valid_addresses as $item) {
+                mysqli_stmt_bind_param($stmt_ins_dc, "sssss", $ma_hs, $item['ma_ldc'], $item['tinh'], $item['xa'], $item['sonha']);
                 if (!mysqli_stmt_execute($stmt_ins_dc)) {
                     throw new Exception(mysqli_stmt_error($stmt_ins_dc));
                 }
@@ -170,11 +185,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $msgType = "success";
         } catch (Exception $e) {
             mysqli_rollback($conn);
-            $msg = "Lỗi: " . $e->getMessage();
+            $msg = htmlspecialchars($e->getMessage());
             $msgType = "danger";
         }
     } else {
-        $msg = implode("<br>", $errors);
+        if (count($errors) === 1) {
+            $msg = $errors[0];
+        } else {
+            $msg = "<div class='fw-bold mb-1'>Không thể lưu hồ sơ do một số thông tin chưa hợp lệ:</div><ul class='mb-0 ps-3 fw-normal'><li>" . implode("</li><li>", $errors) . "</li></ul>";
+        }
         $msgType = "danger";
     }
 }
@@ -225,11 +244,16 @@ while ($row_dc = mysqli_fetch_assoc($res_dc)) {
         <a href="students.php" class="btn btn-outline-secondary bg-white fw-bold"><i class="fa-solid fa-arrow-left me-1"></i> Quay về danh sách</a>
     </div>
 
-    <?php if ($msg): ?>
-        <div class="alert alert-<?= $msgType ?> border-0 shadow-sm mb-4 fw-bold">
-            <?= $msg ?>
-        </div>
-    <?php endif; ?>
+    <div id="alertContainer">
+        <?php if ($msg): ?>
+            <div class="alert alert-<?= $msgType ?> alert-dismissible fade show rounded-3 shadow-sm mb-4 d-flex align-items-start gap-3" role="alert">
+                <div class="flex-grow-1 <?= $msgType === 'success' ? 'fw-bold' : '' ?>">
+                    <?= $msg ?>
+                </div>
+                <button type="button" class="btn-close shadow-none" data-bs-dismiss="alert" aria-label="Đóng"></button>
+            </div>
+        <?php endif; ?>
+    </div>
 
     <form method="POST" enctype="multipart/form-data" class="row g-4" id="profileForm">
         <!-- KHỐI TRÁI -->
@@ -240,43 +264,46 @@ while ($row_dc = mysqli_fetch_assoc($res_dc)) {
                 <div class="row g-3 mb-2">
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold">Họ đệm</label>
-                        <input type="text" name="ho" class="form-control custom-input fw-bold" value="<?= htmlspecialchars($user['ho']) ?>" required>
+                        <input type="text" name="ho" class="form-control custom-input fw-bold" value="<?= htmlspecialchars($_POST['ho'] ?? $user['ho']) ?>" required>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold">Tên</label>
-                        <input type="text" name="ten" class="form-control custom-input fw-bold" value="<?= htmlspecialchars($user['ten']) ?>" required>
+                        <input type="text" name="ten" class="form-control custom-input fw-bold" value="<?= htmlspecialchars($_POST['ten'] ?? $user['ten']) ?>" required>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label small fw-semibold">Ngày sinh</label>
-                        <input type="date" name="ngay_sinh" class="form-control custom-input" value="<?= $user['ngay_sinh'] ?>">
+                        <input type="date" name="ngay_sinh" class="form-control custom-input" value="<?= htmlspecialchars($_POST['ngay_sinh'] ?? $user['ngay_sinh']) ?>">
                     </div>
                     <div class="col-md-4">
                         <label class="form-label small fw-semibold">Giới tính</label>
+                        <?php $cur_gt = $_POST['gioi_tinh'] ?? $user['gioi_tinh']; ?>
                         <select name="gioi_tinh" class="form-select custom-input">
                             <option value="">-- Chọn --</option>
-                            <option value="Nam" <?= $user['gioi_tinh'] == 'Nam' ? 'selected' : '' ?>>Nam</option>
-                            <option value="Nữ" <?= $user['gioi_tinh'] == 'Nữ' ? 'selected' : '' ?>>Nữ</option>
+                            <option value="Nam" <?= $cur_gt == 'Nam' ? 'selected' : '' ?>>Nam</option>
+                            <option value="Nữ" <?= $cur_gt == 'Nữ' ? 'selected' : '' ?>>Nữ</option>
                         </select>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label small fw-semibold">Số định danh (CCCD)</label>
-                        <input type="text" name="so_cccd" class="form-control custom-input" value="<?= htmlspecialchars($user['so_cccd'] ?? '') ?>">
+                        <input type="text" name="so_cccd" class="form-control custom-input" value="<?= htmlspecialchars($_POST['so_cccd'] ?? ($user['so_cccd'] ?? '')) ?>">
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold">Dân tộc</label>
+                        <?php $cur_dt = $_POST['ma_dan_toc'] ?? $user['ma_dan_toc']; ?>
                         <select name="ma_dan_toc" class="form-select custom-input searchable-select">
                             <option value="">-- Chọn --</option>
                             <?php foreach ($dt_list as $dt): ?>
-                                <option value="<?= $dt['ma_dan_toc'] ?>" <?= $user['ma_dan_toc'] == $dt['ma_dan_toc'] ? 'selected' : '' ?>><?= htmlspecialchars($dt['ten_dan_toc']) ?></option>
+                                <option value="<?= $dt['ma_dan_toc'] ?>" <?= $cur_dt == $dt['ma_dan_toc'] ? 'selected' : '' ?>><?= htmlspecialchars($dt['ten_dan_toc']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold">Quốc tịch</label>
+                        <?php $cur_qt = $_POST['ma_quoc_tich'] ?? $user['ma_quoc_tich']; ?>
                         <select name="ma_quoc_tich" class="form-select custom-input searchable-select">
                             <option value="">-- Chọn --</option>
                             <?php foreach ($qt_list as $qt): ?>
-                                <option value="<?= $qt['ma_quoc_tich'] ?>" <?= $user['ma_quoc_tich'] == $qt['ma_quoc_tich'] ? 'selected' : '' ?>><?= htmlspecialchars($qt['ten_quoc_tich']) ?></option>
+                                <option value="<?= $qt['ma_quoc_tich'] ?>" <?= $cur_qt == $qt['ma_quoc_tich'] ? 'selected' : '' ?>><?= htmlspecialchars($qt['ten_quoc_tich']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -285,18 +312,19 @@ while ($row_dc = mysqli_fetch_assoc($res_dc)) {
 
             <!-- 2. ĐỊA CHỈ & LIÊN HỆ PHỤ HUYNH -->
             <div class="card p-4 shadow-sm border-0 mb-4 main-card">
-                <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                     <h6 class="fw-bold text-navy-bright mb-0 section-title">2. Thông tin liên hệ Phụ huynh & Địa chỉ</h6>
+                    <span class="small text-secondary fst-italic">* Nếu nhập loại địa chỉ nào, vui lòng điền đủ Tỉnh/Thành, Xã/Phường và Số nhà/Tên đường</span>
                 </div>
 
                 <div class="row g-3 mb-3">
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold">Số điện thoại phụ huynh</label>
-                        <input type="text" name="sdt" class="form-control custom-input" value="<?= htmlspecialchars($user['sdt'] ?? '') ?>">
+                        <input type="text" name="sdt" class="form-control custom-input" value="<?= htmlspecialchars($_POST['sdt'] ?? ($user['sdt'] ?? '')) ?>">
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold">Email phụ huynh (nếu có)</label>
-                        <input type="email" name="email" class="form-control custom-input" value="<?= htmlspecialchars($user['email'] ?? '') ?>">
+                        <input type="email" name="email" class="form-control custom-input" value="<?= htmlspecialchars($_POST['email'] ?? ($user['email'] ?? '')) ?>">
                     </div>
                 </div>
 
@@ -305,11 +333,19 @@ while ($row_dc = mysqli_fetch_assoc($res_dc)) {
                     $ma_ldc = $ldc['ma_loai_dia_chi'];
                     $ten_ldc = $ldc['ten_loai_dia_chi'] ?? ($ldc['ten_loai'] ?? 'Địa chỉ');
                     $cur_dc = $dia_chi_map[$ma_ldc] ?? [];
-                    $sel_tinh = $cur_dc['ma_tinh_thanh'] ?? '';
-                    $sel_xa = $cur_dc['ma_xa_phuong'] ?? '';
-                    $val_sonha = $cur_dc['so_nha_ten_duong'] ?? '';
+
+                    // Giữ lại giá trị người dùng vừa nhập nếu submit bị lỗi
+                    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['addresses'][$ma_ldc])) {
+                        $sel_tinh  = $_POST['addresses'][$ma_ldc]['ma_tinh_thanh'] ?? '';
+                        $sel_xa    = $_POST['addresses'][$ma_ldc]['ma_xa_phuong'] ?? '';
+                        $val_sonha = $_POST['addresses'][$ma_ldc]['so_nha'] ?? '';
+                    } else {
+                        $sel_tinh  = $cur_dc['ma_tinh_thanh'] ?? '';
+                        $sel_xa    = $cur_dc['ma_xa_phuong'] ?? '';
+                        $val_sonha = $cur_dc['so_nha_ten_duong'] ?? '';
+                    }
                 ?>
-                    <div class="border rounded-3 p-3 mb-3">
+                    <div class="border rounded-3 p-3 mb-3 address-group-box" data-addr-name="<?= htmlspecialchars($ten_ldc) ?>">
                         <div class="fw-bold text-navy-dark mb-2">
                             <?= htmlspecialchars($ten_ldc) ?>
                         </div>
@@ -345,7 +381,7 @@ while ($row_dc = mysqli_fetch_assoc($res_dc)) {
                                 <label class="form-label small fw-semibold">Số nhà, Tên đường, Thôn xóm</label>
                                 <input type="text"
                                     name="addresses[<?= htmlspecialchars($ma_ldc) ?>][so_nha]"
-                                    class="form-control custom-input"
+                                    class="form-control custom-input addr-sonha-input"
                                     autocomplete="off"
                                     placeholder="Nhập địa chỉ chi tiết..."
                                     value="<?= htmlspecialchars($val_sonha) ?>">
@@ -365,7 +401,7 @@ while ($row_dc = mysqli_fetch_assoc($res_dc)) {
                     </div>
                     <div class="col-md-4">
                         <label class="form-label small fw-semibold">Ngày vào lớp</label>
-                        <input type="date" name="ngay_vao_lop" class="form-control custom-input" value="<?= $user['ngay_vao_lop'] ?>">
+                        <input type="date" name="ngay_vao_lop" class="form-control custom-input" value="<?= htmlspecialchars($_POST['ngay_vao_lop'] ?? $user['ngay_vao_lop']) ?>">
                     </div>
                     <div class="col-md-4">
                         <label class="form-label small fw-semibold text-muted">Điểm trường</label>
@@ -417,3 +453,61 @@ while ($row_dc = mysqli_fetch_assoc($res_dc)) {
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 <script src="<?= $base_url ?>assets/js/profile.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const profileForm = document.getElementById('profileForm');
+    const alertContainer = document.getElementById('alertContainer');
+    if (!profileForm || !alertContainer) return;
+
+    profileForm.addEventListener('submit', function (e) {
+        const addressBoxes = profileForm.querySelectorAll('.address-group-box');
+        const clientErrors = [];
+
+        addressBoxes.forEach(box => {
+            box.classList.remove('border-danger');
+            const addrName = box.dataset.addrName || 'Địa chỉ';
+            const tinhVal = (box.querySelector('.addr-tinh-select')?.value || '').trim();
+            const xaVal   = (box.querySelector('.addr-xa-select')?.value || '').trim();
+            const soNhaVal = (box.querySelector('.addr-sonha-input')?.value || '').trim();
+
+            // Nếu bỏ trống cả 3 trường => hợp lệ
+            if (tinhVal === '' && xaVal === '' && soNhaVal === '') {
+                return;
+            }
+
+            // Nếu đã nhập ít nhất 1 trường => bắt buộc nhập đủ cả 3
+            const missing = [];
+            if (tinhVal === '')  missing.push('Tỉnh / Thành phố');
+            if (xaVal === '')    missing.push('Quận / Huyện / Xã / Phường');
+            if (soNhaVal === '') missing.push('Số nhà, Tên đường, Thôn xóm');
+
+            if (missing.length > 0) {
+                box.classList.add('border-danger');
+                clientErrors.push(`Mục <strong>${escapeHtml(addrName)}</strong> chưa nhập đầy đủ thông tin (còn thiếu: ${missing.join(', ')}).`);
+            }
+        });
+
+        if (clientErrors.length > 0) {
+            e.preventDefault();
+            const bodyHtml = clientErrors.length === 1
+                ? clientErrors[0]
+                : `<div class="fw-bold mb-1">Không thể lưu hồ sơ do một số thông tin chưa hợp lệ:</div><ul class="mb-0 ps-3 fw-normal"><li>${clientErrors.join('</li><li>')}</li></ul>`;
+
+            alertContainer.innerHTML = `
+                <div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm mb-4 d-flex align-items-start gap-3" role="alert">
+                    
+                    <div class="flex-grow-1">${bodyHtml}</div>
+                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            `;
+            alertContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    });
+
+    function escapeHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, m => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[m]);
+    }
+});
+</script>

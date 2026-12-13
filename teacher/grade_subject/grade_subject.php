@@ -131,7 +131,7 @@ $get_dot = $_GET['dot'] ?? 'all';
 
         <div class="card-body p-0">
             <div class="custom-alert-info p-2 px-3 small border-bottom">
-                Trong các cột đánh giá: Tốt nhập <strong>T hoặc 1</strong>, Đạt nhập <strong>Đ hoặc 2</strong>, Cần cố gắng nhập <strong>C hoặc 3</strong>.
+                Trong các cột đánh giá: Hoàn thành tốt nhập <strong>T hoặc 1</strong>, Hoàn thành nhập <strong>H hoặc 2</strong>, Chưa hoàn thành nhập <strong>C hoặc 3</strong>.
             </div>
 
             <div class="table-responsive">

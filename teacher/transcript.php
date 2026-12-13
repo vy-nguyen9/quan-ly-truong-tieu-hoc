@@ -74,21 +74,24 @@ if (!empty($get_lop)) {
                 </div>
                 <div class="col-md-2">
                     <button type="submit" class="btn btn-navy-bright text-white w-100 fw-bold">
-                        <i class="fa-solid fa-magnifying-glass me-1"></i> Tìm kiếm
+                        Tìm kiếm
                     </button>
                 </div>
             </form>
         </div>
     </div>
 
+    <!-- KHỐI THÔNG BÁO ALERT -->
+    <div id="transcriptAlertBox" class="d-none mb-4"></div>
+
     <!-- NÚT KÝ CHỐT TẬP THỂ -->
     <?php if (!empty($get_lop)): ?>
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h6 class="fw-bold mb-0 text-navy-dark" id="dynamicTitle">Danh sách học sinh <?= htmlspecialchars($ten_lop_chon) ?></h6>
+            <h6 class="fw-bold mb-0 text-navy-dark" id="dynamicTitle">Danh sách học sinh</h6>
             <div class="d-flex gap-2 align-items-center">
                 <span id="statusChot" class="status-badge d-none">Chưa chốt học bạ</span>
                 <button class="btn btn-sm btn-navy-bright text-white fw-bold d-none" id="btnChotHocBaToanLop">
-                    <i class="fa-solid fa-file-signature me-1"></i> Ký chốt cả lớp
+                    Ký chốt cả lớp
                 </button>
             </div>
         </div>
@@ -103,20 +106,20 @@ if (!empty($get_lop)) {
                         <tr>
                             <th width="5%">STT</th>
                             <th width="15%">Mã học sinh</th>
-                            <th width="20%">Họ và tên</th>
-                            <th width="12%">Ngày sinh</th>
-                            <th width="20%">Trạng thái</th>
-                            <th width="28%">Hành động</th>
+                            <th width="22%">Họ và tên</th>
+                            <th width="13%">Ngày sinh</th>
+                            <th width="22%">Trạng thái</th>
+                            <th width="23%">Hành động</th>
                         </tr>
                     </thead>
                     <tbody id="hocBaListBody">
                         <?php if (empty($get_lop)): ?>
                             <tr>
-                                <td colspan="8" class="text-center py-4 text-muted">Vui lòng chọn lớp chủ nhiệm để xem danh sách.</td>
+                                <td colspan="6" class="text-center py-4 text-muted">Vui lòng chọn lớp chủ nhiệm để xem danh sách.</td>
                             </tr>
                         <?php else: ?>
                             <tr>
-                                <td colspan="8" class="text-center py-4"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải dữ liệu...</td>
+                                <td colspan="6" class="text-center py-4 text-muted">Đang tải dữ liệu...</td>
                             </tr>
                         <?php endif; ?>
                     </tbody>

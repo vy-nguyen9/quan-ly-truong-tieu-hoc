@@ -22,72 +22,18 @@ function normalizeMucDatServer($val, $pageType)
     if ($s === '') return null;
     $s = mb_strtolower($s, 'UTF-8');
     $map = [
-        'à' => 'a',
-        'á' => 'a',
-        'ạ' => 'a',
-        'ả' => 'a',
-        'ã' => 'a',
-        'â' => 'a',
-        'ầ' => 'a',
-        'ấ' => 'a',
-        'ậ' => 'a',
-        'ẩ' => 'a',
-        'ẫ' => 'a',
-        'ă' => 'a',
-        'ằ' => 'a',
-        'ắ' => 'a',
-        'ặ' => 'a',
-        'ẳ' => 'a',
-        'ẵ' => 'a',
-        'è' => 'e',
-        'é' => 'e',
-        'ẹ' => 'e',
-        'ẻ' => 'e',
-        'ẽ' => 'e',
-        'ê' => 'e',
-        'ề' => 'e',
-        'ế' => 'e',
-        'ệ' => 'e',
-        'ể' => 'e',
-        'ễ' => 'e',
-        'ì' => 'i',
-        'í' => 'i',
-        'ị' => 'i',
-        'ỉ' => 'i',
-        'ĩ' => 'i',
-        'ò' => 'o',
-        'ó' => 'o',
-        'ọ' => 'o',
-        'ỏ' => 'o',
-        'õ' => 'o',
-        'ô' => 'o',
-        'ồ' => 'o',
-        'ố' => 'o',
-        'ộ' => 'o',
-        'ổ' => 'o',
-        'ỗ' => 'o',
-        'ơ' => 'o',
-        'ờ' => 'o',
-        'ớ' => 'o',
-        'ợ' => 'o',
-        'ở' => 'o',
-        'ỡ' => 'o',
-        'ù' => 'u',
-        'ú' => 'u',
-        'ụ' => 'u',
-        'ủ' => 'u',
-        'ũ' => 'u',
-        'ư' => 'u',
-        'ừ' => 'u',
-        'ứ' => 'u',
-        'ự' => 'u',
-        'ử' => 'u',
-        'ữ' => 'u',
-        'ỳ' => 'y',
-        'ý' => 'y',
-        'ỵ' => 'y',
-        'ỷ' => 'y',
-        'ỹ' => 'y',
+        'à' => 'a', 'á' => 'a', 'ạ' => 'a', 'ả' => 'a', 'ã' => 'a',
+        'â' => 'a', 'ầ' => 'a', 'ấ' => 'a', 'ậ' => 'a', 'ẩ' => 'a', 'ẫ' => 'a',
+        'ă' => 'a', 'ằ' => 'a', 'ắ' => 'a', 'ặ' => 'a', 'ẳ' => 'a', 'ẵ' => 'a',
+        'è' => 'e', 'é' => 'e', 'ẹ' => 'e', 'ẻ' => 'e', 'ẽ' => 'e',
+        'ê' => 'e', 'ề' => 'e', 'ế' => 'e', 'ệ' => 'e', 'ể' => 'e', 'ễ' => 'e',
+        'ì' => 'i', 'í' => 'i', 'ị' => 'i', 'ỉ' => 'i', 'ĩ' => 'i',
+        'ò' => 'o', 'ó' => 'o', 'ọ' => 'o', 'ỏ' => 'o', 'õ' => 'o',
+        'ô' => 'o', 'ồ' => 'o', 'ố' => 'o', 'ộ' => 'o', 'ổ' => 'o', 'ỗ' => 'o',
+        'ơ' => 'o', 'ờ' => 'o', 'ớ' => 'o', 'ợ' => 'o', 'ở' => 'o', 'ỡ' => 'o',
+        'ù' => 'u', 'ú' => 'u', 'ụ' => 'u', 'ủ' => 'u', 'ũ' => 'u',
+        'ư' => 'u', 'ừ' => 'u', 'ứ' => 'u', 'ự' => 'u', 'ử' => 'u', 'ữ' => 'u',
+        'ỳ' => 'y', 'ý' => 'y', 'ỵ' => 'y', 'ỷ' => 'y', 'ỹ' => 'y',
         'đ' => 'd'
     ];
     $s = preg_replace('/\s+/', ' ', strtr($s, $map));
@@ -108,19 +54,41 @@ function normalizeMucDatServer($val, $pageType)
 function normalizeDiemServer($val)
 {
     $s = str_replace(',', '.', trim((string)($val ?? '')));
-    if ($s === '') return null;
-    if (preg_match('/^\d{2,3}$/', $s)) {
-        $iv = (int)$s;
-        if ($iv > 10 && $iv <= 100) $s = (string)($iv / 10);
+    if ($s === '' || $s === '.') return null;
+
+    if (preg_match('/^\d{2,}$/', $s)) {
+        if ($s === '10' || preg_match('/^100+$/', $s)) {
+            $s = '10';
+        } else {
+            $s = $s[0] . '.' . substr($s, 1);
+        }
     }
+
     if (!is_numeric($s)) return null;
     $num = max(0, min(10, (float)$s));
-    return round($num * 2) / 2;
+    return (float)round($num);
 }
 
-// =========================================================================
-// HÀM PHỤ TRỢ: LẤY KHO GỢI Ý NHẬN XÉT THEO TỪNG TIÊU CHÍ (ma_pcnl + muc_dat)
-// =========================================================================
+/**
+ * Lấy danh sách mã học sinh đã ký chốt học bạ trong năm học (da_chot = 1)
+ */
+function getLockedStudentsMap($conn, $namHoc)
+{
+    $lockedMap = [];
+    if (empty($namHoc)) return $lockedMap;
+
+    $stmt = mysqli_prepare($conn, "SELECT ma_hoc_sinh FROM hoc_ba WHERE ma_nam = ? AND da_chot = 1");
+    if ($stmt) {
+        mysqli_stmt_bind_param($stmt, "s", $namHoc);
+        mysqli_stmt_execute($stmt);
+        $res = mysqli_stmt_get_result($stmt);
+        while ($row = mysqli_fetch_assoc($res)) {
+            $lockedMap[$row['ma_hoc_sinh']] = true;
+        }
+    }
+    return $lockedMap;
+}
+
 function getPcnlSuggestionsByCriterion($conn, $prefixLike)
 {
     $pool = [];
@@ -204,7 +172,6 @@ if ($action === 'get_students_grade') {
     $stt       = (int)($parts[2] ?? 0);
     $ma_truong = $parts[3] ?? '';
 
-    // Lấy danh sách học sinh trong lớp (dùng cột ho và ten của bảng nguoi_dung)
     $sql_hs = "
         SELECT hs.ma_nguoi_dung AS ma_hs, nd.ho, nd.ten
         FROM hoc_sinh_lop hsl
@@ -217,6 +184,17 @@ if ($action === 'get_students_grade') {
     mysqli_stmt_bind_param($stmt_hs, "sisis", $namHoc, $khoi, $nhom, $stt, $ma_truong);
     mysqli_stmt_execute($stmt_hs);
     $students = mysqli_fetch_all(mysqli_stmt_get_result($stmt_hs), MYSQLI_ASSOC);
+
+    // Kiểm tra trạng thái ký chốt học bạ của từng học sinh & toàn lớp
+    $lockedMap = getLockedStudentsMap($conn, $namHoc);
+    $lockedCount = 0;
+    foreach ($students as &$st) {
+        $isLocked = isset($lockedMap[$st['ma_hs']]);
+        $st['da_chot'] = $isLocked ? 1 : 0;
+        if ($isLocked) $lockedCount++;
+    }
+    unset($st);
+    $daChotLop = (count($students) > 0 && $lockedCount === count($students));
 
     // --- NHÁNH PHẨM CHẤT & NĂNG LỰC ---
     if ($pageType === 'quality' || $pageType === 'ability') {
@@ -257,6 +235,7 @@ if ($action === 'get_students_grade') {
             'status'      => 'success',
             'data'        => $students,
             'criteria'    => $criteria,
+            'da_chot_lop' => $daChotLop,
             'suggestions' => getPcnlSuggestionsByCriterion($conn, $prefixLike)
         ], JSON_UNESCAPED_UNICODE);
         exit();
@@ -284,19 +263,44 @@ if ($action === 'get_students_grade') {
         }
         unset($st);
 
-        echo json_encode(['status' => 'success', 'data' => $students], JSON_UNESCAPED_UNICODE);
+        echo json_encode([
+            'status'      => 'success',
+            'data'        => $students,
+            'da_chot_lop' => $daChotLop
+        ], JSON_UNESCAPED_UNICODE);
         exit();
     }
 }
 
 // =========================================================================
-// 3. LƯU DỮ LIỆU HOẶC IMPORT EXCEL
+// 3. LƯU DỮ LIỆU HOẶC IMPORT EXCEL (CHẶN NẾU HỌC BẠ ĐÃ KÝ CHỐT)
 // =========================================================================
 if ($action === 'save_grades' || $action === 'import_excel') {
     $rows = json_decode($_POST['saveData'] ?? $_POST['importData'] ?? '[]', true);
 
     if (empty($rows)) {
         echo json_encode(['status' => 'error', 'message' => 'Không có dữ liệu để lưu!']);
+        exit();
+    }
+
+    $lockedMap = getLockedStudentsMap($conn, $namHoc);
+    $unlockedRows = [];
+    $skippedLockedCount = 0;
+
+    foreach ($rows as $r) {
+        $ma_hs = $r['ma_hs'] ?? '';
+        if ($ma_hs !== '' && isset($lockedMap[$ma_hs])) {
+            $skippedLockedCount++;
+            continue;
+        }
+        $unlockedRows[] = $r;
+    }
+
+    if (empty($unlockedRows)) {
+        echo json_encode([
+            'status'  => 'error',
+            'message' => 'Học bạ đã được ký chốt, không thể nhập hoặc chỉnh sửa điểm!'
+        ], JSON_UNESCAPED_UNICODE);
         exit();
     }
 
@@ -320,7 +324,7 @@ if ($action === 'save_grades' || $action === 'import_excel') {
         ";
         $stmt_up = mysqli_prepare($conn, $sql_upsert);
 
-        foreach ($rows as $r) {
+        foreach ($unlockedRows as $r) {
             $ma_hs = $r['ma_hs'];
             foreach ($codes as $code) {
                 $md_gk = normalizeMucDatServer($r["gk_{$code}"] ?? '', $pageType);
@@ -335,9 +339,14 @@ if ($action === 'save_grades' || $action === 'import_excel') {
             }
         }
 
+        $msg = 'Lưu đánh giá thành công!';
+        if ($skippedLockedCount > 0) {
+            $msg .= " (Đã bỏ qua {$skippedLockedCount} học sinh đã ký chốt học bạ).";
+        }
+
         echo json_encode([
             'status'      => 'success',
-            'message'     => 'Lưu đánh giá thành công!',
+            'message'     => $msg,
             'suggestions' => getPcnlSuggestionsByCriterion($conn, $prefixLike)
         ], JSON_UNESCAPED_UNICODE);
         exit();
@@ -357,7 +366,7 @@ if ($action === 'save_grades' || $action === 'import_excel') {
         ";
         $stmt_up = mysqli_prepare($conn, $sql_upsert);
 
-        foreach ($rows as $r) {
+        foreach ($unlockedRows as $r) {
             $ma_hs   = $r['ma_hs'];
             $md_gk   = normalizeMucDatServer($r['muc_dat_gk'] ?? '', 'subject');
             $nx_gk   = trim($r['nx_gk'] ?? '') ?: null;
@@ -369,7 +378,12 @@ if ($action === 'save_grades' || $action === 'import_excel') {
             mysqli_stmt_execute($stmt_up);
         }
 
-        echo json_encode(['status' => 'success', 'message' => 'Lưu điểm môn học thành công!'], JSON_UNESCAPED_UNICODE);
+        $msg = 'Lưu điểm môn học thành công!';
+        if ($skippedLockedCount > 0) {
+            $msg .= " (Đã bỏ qua {$skippedLockedCount} học sinh đã ký chốt học bạ).";
+        }
+
+        echo json_encode(['status' => 'success', 'message' => $msg], JSON_UNESCAPED_UNICODE);
         exit();
     }
 }

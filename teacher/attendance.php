@@ -44,7 +44,6 @@ $thoi_khoa_bieu_gv = mysqli_fetch_all(mysqli_stmt_get_result($stmt_tkb), MYSQLI_
 
 <?php include '../includes/header.php'; ?>
 
-<!-- Gắn file CSS chuẩn hệ thống -->
 <link rel="stylesheet" href="<?= $base_url ?>assets/css/table_sys.css?v=<?= time() ?>">
 <link rel="stylesheet" href="../assets/css/attendance.css?v=<?= time() ?>">
 <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
@@ -85,7 +84,7 @@ $thoi_khoa_bieu_gv = mysqli_fetch_all(mysqli_stmt_get_result($stmt_tkb), MYSQLI_
                 <div class="col-md-2">
                     <label class="form-label small fw-semibold text-navy-dark">Tiết học</label>
                     <select class="form-select custom-input" id="tietHoc">
-                        <?php for ($i = 1; $i <= 5; $i++): ?>
+                        <?php for ($i = 1; $i <= 7; $i++): ?>
                             <option value="<?= $i ?>">Tiết <?= $i ?></option>
                         <?php endfor; ?>
                     </select>
@@ -99,7 +98,10 @@ $thoi_khoa_bieu_gv = mysqli_fetch_all(mysqli_stmt_get_result($stmt_tkb), MYSQLI_
         </div>
     </div>
 
-    <!-- 4 Khối thông tin trước danh sách (Màu trắng thuần) -->
+    <!-- Khối thông báo Alert thẩm mỹ (Thay thế alert() mặc định) -->
+    <div id="attendanceAlertBox" class="d-none mb-4"></div>
+
+    <!-- 4 Khối thông tin trước danh sách -->
     <div class="row g-3 mb-4 d-none" id="statsRow">
         <div class="col-md-3">
             <div class="card border-0 shadow-sm p-3 bg-transparent stat-box text-center">
@@ -159,7 +161,6 @@ $thoi_khoa_bieu_gv = mysqli_fetch_all(mysqli_stmt_get_result($stmt_tkb), MYSQLI_
                     <i class="fa-solid fa-floppy-disk me-1"></i> Lưu kết quả
                 </button>
             </div>
-        </div>
         </div>
     </div>
 </div>
