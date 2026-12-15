@@ -10,6 +10,15 @@ $ma_gv = $_SESSION['user_id'];
 $ma_hs = $_GET['id'] ?? '';
 if (empty($ma_hs)) die("Không có mã học sinh.");
 
+// Xử lý đường dẫn quay lại an toàn (chỉ cho phép quay về students.php hoặc student_detail.php nội bộ)
+$rawReturnUrl = trim($_POST['return_url'] ?? ($_GET['return_url'] ?? 'students.php'));
+$returnUrl = 'students.php';
+if ($rawReturnUrl !== '' && !preg_match('/^(https?:)?\/\//i', $rawReturnUrl) && !str_contains($rawReturnUrl, "\n") && !str_contains($rawReturnUrl, "\r")) {
+    if (preg_match('/^(students\.php|student_detail\.php)(\?.*)?$/', $rawReturnUrl)) {
+        $returnUrl = $rawReturnUrl;
+    }
+}
+
 $sql_nam = "SELECT ma_nam FROM nam_hoc WHERE CURDATE() BETWEEN ngay_bat_dau AND ngay_ket_thuc LIMIT 1";
 $result_nam = mysqli_query($conn, $sql_nam);
 $nam_hoc_hien_tai = mysqli_fetch_assoc($result_nam)['ma_nam'] ?? '2026-2027';
@@ -239,11 +248,7 @@ while ($row_dc = mysqli_fetch_assoc($res_dc)) {
 <link rel="stylesheet" href="<?= $base_url ?>assets/css/profile.css">
 
 <div class="container-fluid py-4 bg-slate-50">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h4 class="fw-bold text-navy-dark mb-0">Chỉnh sửa hồ sơ: <?= htmlspecialchars($user['ho'] . ' ' . $user['ten']) ?></h4>
-        <a href="students.php" class="btn btn-outline-secondary bg-white fw-bold"><i class="fa-solid fa-arrow-left me-1"></i> Quay về danh sách</a>
-    </div>
-
+   
     <div id="alertContainer">
         <?php if ($msg): ?>
             <div class="alert alert-<?= $msgType ?> alert-dismissible fade show rounded-3 shadow-sm mb-4 d-flex align-items-start gap-3" role="alert">
@@ -255,7 +260,9 @@ while ($row_dc = mysqli_fetch_assoc($res_dc)) {
         <?php endif; ?>
     </div>
 
-    <form method="POST" enctype="multipart/form-data" class="row g-4" id="profileForm">
+    <form method="POST" action="student_edit.php?id=<?= urlencode($ma_hs) ?>&return_url=<?= urlencode($returnUrl) ?>" enctype="multipart/form-data" class="row g-4" id="profileForm">
+        <input type="hidden" name="return_url" value="<?= htmlspecialchars($returnUrl) ?>">
+
         <!-- KHỐI TRÁI -->
         <div class="col-xl-8 col-lg-7">
             <!-- 1. THÔNG TIN LÝ LỊCH -->
@@ -334,7 +341,6 @@ while ($row_dc = mysqli_fetch_assoc($res_dc)) {
                     $ten_ldc = $ldc['ten_loai_dia_chi'] ?? ($ldc['ten_loai'] ?? 'Địa chỉ');
                     $cur_dc = $dia_chi_map[$ma_ldc] ?? [];
 
-                    // Giữ lại giá trị người dùng vừa nhập nếu submit bị lỗi
                     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['addresses'][$ma_ldc])) {
                         $sel_tinh  = $_POST['addresses'][$ma_ldc]['ma_tinh_thanh'] ?? '';
                         $sel_xa    = $_POST['addresses'][$ma_ldc]['ma_xa_phuong'] ?? '';
@@ -437,7 +443,7 @@ while ($row_dc = mysqli_fetch_assoc($res_dc)) {
                 </div>
                 <div class="d-grid gap-2">
                     <button type="submit" class="btn btn-navy-bright fw-bold"><i class="fa-solid fa-floppy-disk me-1"></i> Lưu hồ sơ</button>
-                    <a href="students.php" class="btn btn-outline-secondary fw-bold bg-white">Hủy bỏ</a>
+                    <a href="<?= htmlspecialchars($returnUrl) ?>" class="btn btn-outline-secondary fw-bold bg-white">Hủy bỏ</a>
                 </div>
             </div>
         </div>
@@ -470,12 +476,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const xaVal   = (box.querySelector('.addr-xa-select')?.value || '').trim();
             const soNhaVal = (box.querySelector('.addr-sonha-input')?.value || '').trim();
 
-            // Nếu bỏ trống cả 3 trường => hợp lệ
             if (tinhVal === '' && xaVal === '' && soNhaVal === '') {
                 return;
             }
 
-            // Nếu đã nhập ít nhất 1 trường => bắt buộc nhập đủ cả 3
             const missing = [];
             if (tinhVal === '')  missing.push('Tỉnh / Thành phố');
             if (xaVal === '')    missing.push('Quận / Huyện / Xã / Phường');
@@ -495,7 +499,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
             alertContainer.innerHTML = `
                 <div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm mb-4 d-flex align-items-start gap-3" role="alert">
-                    
                     <div class="flex-grow-1">${bodyHtml}</div>
                     <button type="button" class="btn-close shadow-none" data-bs-dismiss="alert" aria-label="Đóng"></button>
                 </div>

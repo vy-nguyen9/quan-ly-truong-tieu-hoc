@@ -10,7 +10,18 @@ $ma_gv = $_SESSION['user_id'];
 
 $sql_nam = "SELECT ma_nam FROM nam_hoc WHERE CURDATE() BETWEEN ngay_bat_dau AND ngay_ket_thuc LIMIT 1";
 $result_nam = mysqli_query($conn, $sql_nam);
-$nam_hoc_hien_tai = mysqli_fetch_assoc($result_nam)['ma_nam'] ?? '2026-2027';
+$row_nam = mysqli_fetch_assoc($result_nam);
+if (!$row_nam) {
+    // Fallback lấy năm học mới nhất có trong bảng nam_hoc thay vì hardcode sai định dạng
+    $res_latest = mysqli_query($conn, "SELECT ma_nam FROM nam_hoc ORDER BY ma_nam DESC LIMIT 1");
+    $row_nam = mysqli_fetch_assoc($res_latest);
+}
+$get_lop = $_GET['lop'] ?? '';
+$get_hk = $_GET['hk'] ?? 'HK1';
+$get_dot = $_GET['dot'] ?? 'all';
+
+$nam_hoc_hien_tai = $row_nam['ma_nam'] ?? '2026-2027';
+
 $hoc_ky_hien_tai = $get_hk ?? 'HK1';
 
 $sql_lop = "
@@ -26,9 +37,7 @@ mysqli_stmt_execute($stmt_lop);
 $danh_sach_lop = mysqli_fetch_all(mysqli_stmt_get_result($stmt_lop), MYSQLI_ASSOC);
 
 // Lấy tham số url để giữ trạng thái khi chuyển trang
-$get_lop = $_GET['lop'] ?? '';
-$get_hk = $_GET['hk'] ?? 'HK1';
-$get_dot = $_GET['dot'] ?? 'all';
+
 ?>
 
 <?php include '../../includes/header.php'; ?>
@@ -79,8 +88,8 @@ $get_dot = $_GET['dot'] ?? 'all';
                     $selected = ($val === $get_lop) ? 'selected' : '';
                 ?>
                 <option value="<?= $val ?>" data-cn="<?= $is_cn ?>" <?= $selected ?>>
-                    Lớp <?= $lop['khoi'] ?>/<?= $lop['stt'] ?>
-                </option>
+    Lớp <?= $lop['khoi'] . $lop['ma_nhom_lop'] . $lop['stt'] ?>
+</option>
             <?php endforeach; ?>
         </select>
         
@@ -150,5 +159,7 @@ $get_dot = $_GET['dot'] ?? 'all';
 
 <input type="hidden" id="pageType" value="subject">
 <input type="hidden" id="namHocCurrent" value="<?= htmlspecialchars($nam_hoc_hien_tai) ?>">
+<input type="hidden" id="baseUrlCurrent" value="<?= htmlspecialchars($base_url) ?>">
 <?php include '../../includes/footer.php'; ?>
+<script src="<?= $base_url ?>assets/js/grade_suggestion.js"></script>
 <script src="<?= $base_url ?>assets/js/grade.js"></script>

@@ -86,6 +86,10 @@ if ($lop_cn) {
 
 $totalStudents = count($students);
 $hasActiveFilter = ($searchKeyword !== '' || $genderFilter !== '' || $letterFilter !== '');
+
+// Lưu lại đường dẫn hiện tại kèm toàn bộ bộ lọc để các trang con quay về đúng trạng thái
+$currentQuery = $_SERVER['QUERY_STRING'] ?? '';
+$currentReturnUrl = 'students.php' . ($currentQuery !== '' ? ('?' . $currentQuery) : '');
 ?>
 
 <?php include '../includes/header.php'; ?>
@@ -179,8 +183,8 @@ $hasActiveFilter = ($searchKeyword !== '' || $genderFilter !== '' || $letterFilt
                     $avatarPath = !empty($hs['anh_dai_dien']) ? ($base_url . ltrim($hs['anh_dai_dien'], '/')) : '';
                     $ngaySinhText = !empty($hs['ngay_sinh']) ? date('d/m/Y', strtotime($hs['ngay_sinh'])) : 'Chưa cập nhật ngày sinh';
                     $gioiTinh = $hs['gioi_tinh'] ?? '';
-                    $detailUrl = 'student_detail.php?id=' . urlencode($hs['ma_hs']);
-                    $editUrl   = 'student_edit.php?id=' . urlencode($hs['ma_hs']);
+                    $detailUrl = 'student_detail.php?id=' . urlencode($hs['ma_hs']) . '&return_url=' . urlencode($currentReturnUrl);
+                    $editUrl   = 'student_edit.php?id=' . urlencode($hs['ma_hs']) . '&return_url=' . urlencode($currentReturnUrl);
                 ?>
                     <article class="student-profile-card">
                         <!-- Khung ảnh 3x4 -->
@@ -214,7 +218,7 @@ $hasActiveFilter = ($searchKeyword !== '' || $genderFilter !== '' || $letterFilt
                             <div class="card-student-dob"><?= htmlspecialchars($ngaySinhText) ?></div>
                         </div>
 
-                        <!-- 2 liên kết gạch chân liền mạch (không >>) -->
+                        <!-- 2 liên kết gạch chân liền mạch -->
                         <div class="card-actions-footer">
                             <a href="<?= htmlspecialchars($detailUrl) ?>" class="card-text-link link-detail">
                                 Xem chi tiết

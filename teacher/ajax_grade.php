@@ -15,6 +15,7 @@ $namHoc   = $_POST['namHoc'] ?? '';
 $hocKy    = $_POST['hocKy'] ?? 'HK1';
 $pageType = $_POST['pageType'] ?? '';
 $maMon    = $_POST['maMon'] ?? '';
+$maGv     = $_SESSION['user_id'] ?? '';
 
 function normalizeMucDatServer($val, $pageType)
 {
@@ -69,9 +70,6 @@ function normalizeDiemServer($val)
     return (float)round($num);
 }
 
-/**
- * Lấy danh sách mã học sinh đã ký chốt học bạ trong năm học (da_chot = 1)
- */
 function getLockedStudentsMap($conn, $namHoc)
 {
     $lockedMap = [];
@@ -95,11 +93,15 @@ function getPcnlSuggestionsByCriterion($conn, $prefixLike)
     $sql = "
         SELECT ma_pcnl, muc_dat, nhan_xet, COUNT(*) AS cnt
         FROM (
-            SELECT ma_pcnl, muc_dat_giua_ky AS muc_dat, nhan_xet_giua_ky AS nhan_xet
+            SELECT ma_pcnl COLLATE utf8mb4_unicode_ci AS ma_pcnl,
+                   muc_dat_giua_ky COLLATE utf8mb4_unicode_ci AS muc_dat,
+                   nhan_xet_giua_ky COLLATE utf8mb4_unicode_ci AS nhan_xet
             FROM danh_gia_pcnl
             WHERE ma_pcnl LIKE ? AND muc_dat_giua_ky IN ('T','Đ','C') AND nhan_xet_giua_ky IS NOT NULL AND TRIM(nhan_xet_giua_ky) != ''
             UNION ALL
-            SELECT ma_pcnl, muc_dat_cuoi_ky AS muc_dat, nhan_xet_cuoi_ky AS nhan_xet
+            SELECT ma_pcnl COLLATE utf8mb4_unicode_ci AS ma_pcnl,
+                   muc_dat_cuoi_ky COLLATE utf8mb4_unicode_ci AS muc_dat,
+                   nhan_xet_cuoi_ky COLLATE utf8mb4_unicode_ci AS nhan_xet
             FROM danh_gia_pcnl
             WHERE ma_pcnl LIKE ? AND muc_dat_cuoi_ky IN ('T','Đ','C') AND nhan_xet_cuoi_ky IS NOT NULL AND TRIM(nhan_xet_cuoi_ky) != ''
         ) t
@@ -124,11 +126,178 @@ function getPcnlSuggestionsByCriterion($conn, $prefixLike)
     return $pool;
 }
 
+function getSubjectSuggestions($conn, $maMon)
+{
+    $pool = ['T' => [], 'H' => [], 'C' => []];
+    if (empty($maMon)) return $pool;
+
+    $sql = "
+        SELECT muc_dat, nhan_xet, COUNT(*) AS cnt
+        FROM (
+            SELECT muc_dat_giua_ky COLLATE utf8mb4_unicode_ci AS muc_dat,
+                   TRIM(nhan_xet_giua_ky) COLLATE utf8mb4_unicode_ci AS nhan_xet
+            FROM danh_gia_mon_hoc
+            WHERE ma_mon_hoc = ? AND muc_dat_giua_ky IN ('T','H','C') AND nhan_xet_giua_ky IS NOT NULL AND TRIM(nhan_xet_giua_ky) != ''
+            UNION ALL
+            SELECT muc_dat_cuoi_ky COLLATE utf8mb4_unicode_ci AS muc_dat,
+                   TRIM(nhan_xet_cuoi_ky) COLLATE utf8mb4_unicode_ci AS nhan_xet
+            FROM danh_gia_mon_hoc
+            WHERE ma_mon_hoc = ? AND muc_dat_cuoi_ky IN ('T','H','C') AND nhan_xet_cuoi_ky IS NOT NULL AND TRIM(nhan_xet_cuoi_ky) != ''
+        ) t
+        GROUP BY muc_dat, nhan_xet
+        ORDER BY muc_dat ASC, cnt DESC
+    ";
+    $stmt = mysqli_prepare($conn, $sql);
+    if ($stmt) {
+        mysqli_stmt_bind_param($stmt, "ss", $maMon, $maMon);
+        mysqli_stmt_execute($stmt);
+        $res = mysqli_stmt_get_result($stmt);
+        while ($row = mysqli_fetch_assoc($res)) {
+            $lvl = $row['muc_dat'];
+            if (isset($pool[$lvl]) && count($pool[$lvl]) < 5) {
+                $pool[$lvl][] = [
+                    'text'  => $row['nhan_xet'],
+                    'count' => (int)$row['cnt']
+                ];
+            }
+        }
+    }
+    return $pool;
+}
+
+// =========================================================================
+// 0. LẤY TẤT CẢ NHẬN XÉT TỪ TRƯỚC TỚI GIỜ CỦA GIÁO VIÊN (CHO MODAL DOUBLE-CLICK)
+// =========================================================================
+if ($action === 'get_teacher_comment_history') {
+    $mucDat = strtoupper(trim($_POST['mucDat'] ?? ''));
+    $maPcnl = trim($_POST['maPcnl'] ?? '');
+
+    if (empty($maGv) || empty($mucDat)) {
+        echo json_encode([
+            'status'  => 'error',
+            'message' => 'Vui lòng chọn Mức đạt được trước khi mở kho nhận xét!'
+        ], JSON_UNESCAPED_UNICODE);
+        exit();
+    }
+
+    $items = [];
+
+    if ($pageType === 'subject') {
+        if (empty($maMon) || !in_array($mucDat, ['T', 'H', 'C'], true)) {
+            echo json_encode(['status' => 'error', 'message' => 'Thiếu thông tin môn học hoặc mức đạt (T, H, C)!'], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
+        $sql = "
+            SELECT nhan_xet, COUNT(*) AS tan_suat
+            FROM (
+                SELECT TRIM(dg.nhan_xet_giua_ky) COLLATE utf8mb4_unicode_ci AS nhan_xet
+                FROM danh_gia_mon_hoc dg
+                JOIN hoc_sinh_lop hsl
+                    ON dg.ma_hoc_sinh = hsl.ma_hoc_sinh AND dg.ma_nam = hsl.ma_nam
+                JOIN phan_cong_day pcd
+                    ON pcd.ma_nam = hsl.ma_nam
+                   AND pcd.khoi = hsl.khoi
+                   AND pcd.ma_nhom_lop = hsl.ma_nhom_lop
+                   AND pcd.stt = hsl.stt
+                   AND pcd.ma_truong = hsl.ma_truong
+                   AND pcd.ma_mon = dg.ma_mon_hoc
+                   AND pcd.hoc_ky = dg.hoc_ky
+                WHERE pcd.ma_nguoi_dung = ?
+                  AND dg.ma_mon_hoc = ?
+                  AND dg.muc_dat_giua_ky = ?
+                  AND dg.nhan_xet_giua_ky IS NOT NULL
+                  AND TRIM(dg.nhan_xet_giua_ky) != ''
+                UNION ALL
+                SELECT TRIM(dg.nhan_xet_cuoi_ky) COLLATE utf8mb4_unicode_ci AS nhan_xet
+                FROM danh_gia_mon_hoc dg
+                JOIN hoc_sinh_lop hsl
+                    ON dg.ma_hoc_sinh = hsl.ma_hoc_sinh AND dg.ma_nam = hsl.ma_nam
+                JOIN phan_cong_day pcd
+                    ON pcd.ma_nam = hsl.ma_nam
+                   AND pcd.khoi = hsl.khoi
+                   AND pcd.ma_nhom_lop = hsl.ma_nhom_lop
+                   AND pcd.stt = hsl.stt
+                   AND pcd.ma_truong = hsl.ma_truong
+                   AND pcd.ma_mon = dg.ma_mon_hoc
+                   AND pcd.hoc_ky = dg.hoc_ky
+                WHERE pcd.ma_nguoi_dung = ?
+                  AND dg.ma_mon_hoc = ?
+                  AND dg.muc_dat_cuoi_ky = ?
+                  AND dg.nhan_xet_cuoi_ky IS NOT NULL
+                  AND TRIM(dg.nhan_xet_cuoi_ky) != ''
+            ) AS hist
+            GROUP BY nhan_xet
+            ORDER BY tan_suat DESC, nhan_xet ASC
+        ";
+        $stmt = mysqli_prepare($conn, $sql);
+        mysqli_stmt_bind_param($stmt, "ssssss", $maGv, $maMon, $mucDat, $maGv, $maMon, $mucDat);
+        mysqli_stmt_execute($stmt);
+        $res = mysqli_stmt_get_result($stmt);
+        while ($row = mysqli_fetch_assoc($res)) {
+            $items[] = ['text' => $row['nhan_xet'], 'count' => (int)$row['tan_suat']];
+        }
+    } elseif ($pageType === 'quality' || $pageType === 'ability') {
+        if (empty($maPcnl) || !in_array($mucDat, ['T', 'Đ', 'C'], true)) {
+            echo json_encode(['status' => 'error', 'message' => 'Thiếu thông tin tiêu chí hoặc mức đạt (T, Đ, C)!'], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
+        $sql = "
+            SELECT nhan_xet, COUNT(*) AS tan_suat
+            FROM (
+                SELECT TRIM(dg.nhan_xet_giua_ky) AS nhan_xet
+                FROM danh_gia_pcnl dg
+                JOIN hoc_sinh_lop hsl
+                    ON dg.ma_hoc_sinh = hsl.ma_hoc_sinh AND dg.ma_nam = hsl.ma_nam
+                JOIN lop_hoc lh
+                    ON lh.ma_nam = hsl.ma_nam
+                   AND lh.khoi = hsl.khoi
+                   AND lh.ma_nhom_lop = hsl.ma_nhom_lop
+                   AND lh.stt = hsl.stt
+                   AND lh.ma_truong = hsl.ma_truong
+                WHERE lh.chu_nhiem = ?
+                  AND dg.ma_pcnl = ?
+                  AND dg.muc_dat_giua_ky = ?
+                  AND dg.nhan_xet_giua_ky IS NOT NULL
+                  AND TRIM(dg.nhan_xet_giua_ky) != ''
+                UNION ALL
+                SELECT TRIM(dg.nhan_xet_cuoi_ky) AS nhan_xet
+                FROM danh_gia_pcnl dg
+                JOIN hoc_sinh_lop hsl
+                    ON dg.ma_hoc_sinh = hsl.ma_hoc_sinh AND dg.ma_nam = hsl.ma_nam
+                JOIN lop_hoc lh
+                    ON lh.ma_nam = hsl.ma_nam
+                   AND lh.khoi = hsl.khoi
+                   AND lh.ma_nhom_lop = hsl.ma_nhom_lop
+                   AND lh.stt = hsl.stt
+                   AND lh.ma_truong = hsl.ma_truong
+                WHERE lh.chu_nhiem = ?
+                  AND dg.ma_pcnl = ?
+                  AND dg.muc_dat_cuoi_ky = ?
+                  AND dg.nhan_xet_cuoi_ky IS NOT NULL
+                  AND TRIM(dg.nhan_xet_cuoi_ky) != ''
+            ) AS hist
+            GROUP BY nhan_xet
+            ORDER BY tan_suat DESC, nhan_xet ASC
+        ";
+        $stmt = mysqli_prepare($conn, $sql);
+        mysqli_stmt_bind_param($stmt, "ssssss", $maGv, $maPcnl, $mucDat, $maGv, $maPcnl, $mucDat);
+        mysqli_stmt_execute($stmt);
+        $res = mysqli_stmt_get_result($stmt);
+        while ($row = mysqli_fetch_assoc($res)) {
+            $items[] = ['text' => $row['nhan_xet'], 'count' => (int)$row['tan_suat']];
+        }
+    }
+
+    echo json_encode(['status' => 'success', 'data' => $items], JSON_UNESCAPED_UNICODE);
+    exit();
+}
+
 // =========================================================================
 // 1. LẤY DANH SÁCH MÔN HỌC ĐƯỢC PHÂN CÔNG DẠY (CHO TRANG grade_subject.php)
 // =========================================================================
 if ($action === 'get_subjects') {
-    $ma_gv = $_SESSION['user_id'] ?? '';
     $parts = explode('_', $lopData);
     $khoi      = (int)($parts[0] ?? 0);
     $nhom      = $parts[1] ?? '';
@@ -149,7 +318,7 @@ if ($action === 'get_subjects') {
         ORDER BY mh.ma_mon ASC
     ";
     $stmt = mysqli_prepare($conn, $sql);
-    mysqli_stmt_bind_param($stmt, "sssisis", $ma_gv, $namHoc, $hocKy, $khoi, $nhom, $stt, $ma_truong);
+    mysqli_stmt_bind_param($stmt, "sssisis", $maGv, $namHoc, $hocKy, $khoi, $nhom, $stt, $ma_truong);
     mysqli_stmt_execute($stmt);
     $data = mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC);
 
@@ -185,7 +354,6 @@ if ($action === 'get_students_grade') {
     mysqli_stmt_execute($stmt_hs);
     $students = mysqli_fetch_all(mysqli_stmt_get_result($stmt_hs), MYSQLI_ASSOC);
 
-    // Kiểm tra trạng thái ký chốt học bạ của từng học sinh & toàn lớp
     $lockedMap = getLockedStudentsMap($conn, $namHoc);
     $lockedCount = 0;
     foreach ($students as &$st) {
@@ -196,7 +364,6 @@ if ($action === 'get_students_grade') {
     unset($st);
     $daChotLop = (count($students) > 0 && $lockedCount === count($students));
 
-    // --- NHÁNH PHẨM CHẤT & NĂNG LỰC ---
     if ($pageType === 'quality' || $pageType === 'ability') {
         $prefixLike = ($pageType === 'quality') ? 'PC%' : 'NL%';
 
@@ -241,7 +408,6 @@ if ($action === 'get_students_grade') {
         exit();
     }
 
-    // --- NHÁNH MÔN HỌC (grade_subject.php) ---
     if ($pageType === 'subject') {
         $stmt_kq = mysqli_prepare($conn, "SELECT * FROM danh_gia_mon_hoc WHERE ma_nam = ? AND hoc_ky = ? AND ma_mon_hoc = ?");
         mysqli_stmt_bind_param($stmt_kq, "sss", $namHoc, $hocKy, $maMon);
@@ -266,7 +432,8 @@ if ($action === 'get_students_grade') {
         echo json_encode([
             'status'      => 'success',
             'data'        => $students,
-            'da_chot_lop' => $daChotLop
+            'da_chot_lop' => $daChotLop,
+            'suggestions' => getSubjectSuggestions($conn, $maMon)
         ], JSON_UNESCAPED_UNICODE);
         exit();
     }
@@ -304,7 +471,6 @@ if ($action === 'save_grades' || $action === 'import_excel') {
         exit();
     }
 
-    // --- NHÁNH PHẨM CHẤT & NĂNG LỰC ---
     if ($pageType === 'quality' || $pageType === 'ability') {
         $prefixLike = ($pageType === 'quality') ? 'PC%' : 'NL%';
 
@@ -352,7 +518,6 @@ if ($action === 'save_grades' || $action === 'import_excel') {
         exit();
     }
 
-    // --- NHÁNH MÔN HỌC ---
     if ($pageType === 'subject') {
         $sql_upsert = "
             INSERT INTO danh_gia_mon_hoc (ma_hoc_sinh, hoc_ky, ma_nam, ma_mon_hoc, muc_dat_giua_ky, nhan_xet_giua_ky, muc_dat_cuoi_ky, diem_cuoi_ky, nhan_xet_cuoi_ky)
@@ -383,7 +548,11 @@ if ($action === 'save_grades' || $action === 'import_excel') {
             $msg .= " (Đã bỏ qua {$skippedLockedCount} học sinh đã ký chốt học bạ).";
         }
 
-        echo json_encode(['status' => 'success', 'message' => $msg], JSON_UNESCAPED_UNICODE);
+        echo json_encode([
+            'status'      => 'success',
+            'message'     => $msg,
+            'suggestions' => getSubjectSuggestions($conn, $maMon)
+        ], JSON_UNESCAPED_UNICODE);
         exit();
     }
 }

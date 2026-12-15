@@ -142,13 +142,14 @@ if (tableExists($conn, 'danh_gia_mon_hoc') && tableExists($conn, 'mon_hoc')) {
     $dgmCols = getTableColumns($conn, 'danh_gia_mon_hoc');
     $selGkDiem = in_array('diem_giua_ky', $dgmCols) ? 'dgm.diem_giua_ky' : 'NULL AS diem_giua_ky';
     $selGkMuc  = in_array('muc_dat_giua_ky', $dgmCols) ? 'dgm.muc_dat_giua_ky' : 'NULL AS muc_dat_giua_ky';
+    $selGkNx   = in_array('nhan_xet_giua_ky', $dgmCols) ? 'dgm.nhan_xet_giua_ky' : 'NULL AS nhan_xet_giua_ky';
     $selCkDiem = in_array('diem_cuoi_ky', $dgmCols) ? 'dgm.diem_cuoi_ky' : 'NULL AS diem_cuoi_ky';
     $selCkMuc  = in_array('muc_dat_cuoi_ky', $dgmCols) ? 'dgm.muc_dat_cuoi_ky' : 'NULL AS muc_dat_cuoi_ky';
     $selNx     = in_array('nhan_xet_cuoi_ky', $dgmCols) ? 'dgm.nhan_xet_cuoi_ky' : (in_array('nhan_xet', $dgmCols) ? 'dgm.nhan_xet AS nhan_xet_cuoi_ky' : 'NULL AS nhan_xet_cuoi_ky');
 
     $sql_dgm = "
         SELECT dgm.ma_mon_hoc, mh.ten_mon, dgm.hoc_ky,
-               $selGkDiem, $selGkMuc, $selCkDiem, $selCkMuc, $selNx
+               $selGkDiem, $selGkMuc, $selGkNx, $selCkDiem, $selCkMuc, $selNx
         FROM danh_gia_mon_hoc dgm
         JOIN mon_hoc mh ON dgm.ma_mon_hoc = mh.ma_mon
         WHERE dgm.ma_hoc_sinh = ? AND dgm.ma_nam = ?
@@ -174,13 +175,16 @@ if (tableExists($conn, 'danh_gia_mon_hoc') && tableExists($conn, 'mon_hoc')) {
 
             $muc  = strtoupper(trim((string)($r['muc_dat_cuoi_ky'] ?? '')));
             $diem = ($r['diem_cuoi_ky'] !== null && $r['diem_cuoi_ky'] !== '') ? (float)$r['diem_cuoi_ky'] : null;
+            $diemGk = ($r['diem_giua_ky'] !== null && $r['diem_giua_ky'] !== '') ? (float)$r['diem_giua_ky'] : null;
 
             $subjectsMap[$mon][$hk] = [
-                'diem_gk'  => $r['diem_giua_ky'] !== null ? number_format((float)$r['diem_giua_ky'], 1) : '-',
+                'diem_gk'  => $diemGk !== null ? (string)round($diemGk) : '-',
                 'muc_gk'   => $r['muc_dat_giua_ky'] ?: '-',
-                'diem_ck'  => $diem !== null ? number_format($diem, 1) : '-',
+                'diem_ck'  => $diem !== null ? (string)round($diem) : '-',
                 'muc_ck'   => $muc ?: '-',
-                'nhan_xet' => $r['nhan_xet_cuoi_ky'] ?: ''
+                'nhan_xet' => !empty(trim((string)($r['nhan_xet_cuoi_ky'] ?? '')))
+                                ? trim((string)$r['nhan_xet_cuoi_ky'])
+                                : trim((string)($r['nhan_xet_giua_ky'] ?? ''))
             ];
 
             if (isset($termSummary[$hk])) {
@@ -188,7 +192,7 @@ if (tableExists($conn, 'danh_gia_mon_hoc') && tableExists($conn, 'mon_hoc')) {
                     $termSummary[$hk][$muc]++;
                 }
                 if ($diem !== null) {
-                    $termSummary[$hk]['tong_diem'] += $diem;
+                    $termSummary[$hk]['tong_diem'] += round($diem);
                     $termSummary[$hk]['so_mon_diem']++;
                 }
             }
@@ -198,38 +202,43 @@ if (tableExists($conn, 'danh_gia_mon_hoc') && tableExists($conn, 'mon_hoc')) {
 
 foreach (['HK1', 'HK2'] as $hk) {
     $cnt = $termSummary[$hk]['so_mon_diem'];
-    $termSummary[$hk]['diem_tb'] = $cnt > 0 ? number_format($termSummary[$hk]['tong_diem'] / $cnt, 2) : '---';
+    if ($cnt > 0) {
+        $tb = number_format($termSummary[$hk]['tong_diem'] / $cnt, 2);
+        $termSummary[$hk]['diem_tb'] = rtrim(rtrim($tb, '0'), '.');
+    } else {
+        $termSummary[$hk]['diem_tb'] = '---';
+    }
 }
 
 // 4. Đánh giá Phẩm chất & Năng lực
 $pcnlList = [];
 if (tableExists($conn, 'danh_gia_pcnl')) {
-    $sql_pcnl = "SELECT * FROM danh_gia_pcnl WHERE ma_hoc_sinh = ? AND ma_nam = ? ORDER BY hoc_ky ASC";
+    $sql_pcnl = "
+        SELECT dg.*, pcnl.ten_pcnl
+        FROM danh_gia_pcnl dg
+        LEFT JOIN pham_chat_nang_luc pcnl ON dg.ma_pcnl = pcnl.ma_pcnl
+        WHERE dg.ma_hoc_sinh = ? AND dg.ma_nam = ?
+        ORDER BY dg.hoc_ky ASC, dg.ma_pcnl ASC
+    ";
     $stmt_pcnl = mysqli_prepare($conn, $sql_pcnl);
     if ($stmt_pcnl) {
         mysqli_stmt_bind_param($stmt_pcnl, "ss", $ma_hs, $nam_hoc);
         mysqli_stmt_execute($stmt_pcnl);
         $rows_pcnl = mysqli_fetch_all(mysqli_stmt_get_result($stmt_pcnl), MYSQLI_ASSOC);
 
-        $tcNames = [];
-        if (tableExists($conn, 'tieu_chi_pcnl')) {
-            $resTc = mysqli_query($conn, "SELECT * FROM tieu_chi_pcnl");
-            if ($resTc) {
-                while ($tc = mysqli_fetch_assoc($resTc)) {
-                    $code = $tc['ma_tieu_chi'] ?? ($tc['ma_pcnl'] ?? null);
-                    $name = $tc['ten_tieu_chi'] ?? ($tc['ten_pcnl'] ?? null);
-                    if ($code && $name) $tcNames[$code] = $name;
-                }
-            }
-        }
-
         foreach ($rows_pcnl as $p) {
-            $maTc = $p['ma_tieu_chi'] ?? ($p['ma_pcnl'] ?? ($p['loai_danh_gia'] ?? 'Tiêu chí'));
+            $mucDat = !empty(trim((string)($p['muc_dat_cuoi_ky'] ?? '')))
+                ? trim((string)$p['muc_dat_cuoi_ky'])
+                : (!empty(trim((string)($p['muc_dat_giua_ky'] ?? ''))) ? trim((string)$p['muc_dat_giua_ky']) : '---');
+            $nhanXet = !empty(trim((string)($p['nhan_xet_cuoi_ky'] ?? '')))
+                ? trim((string)$p['nhan_xet_cuoi_ky'])
+                : trim((string)($p['nhan_xet_giua_ky'] ?? ''));
+
             $pcnlList[] = [
                 'hoc_ky'   => strtoupper($p['hoc_ky'] ?? ''),
-                'ten_tc'   => $tcNames[$maTc] ?? $maTc,
-                'muc_dat'  => $p['muc_dat'] ?? ($p['xep_loai'] ?? ($p['muc_dat_duoc'] ?? '---')),
-                'nhan_xet' => $p['nhan_xet'] ?? ''
+                'ten_tc'   => $p['ten_pcnl'] ?? ($p['ma_pcnl'] ?? 'Tiêu chí'),
+                'muc_dat'  => $mucDat,
+                'nhan_xet' => $nhanXet
             ];
         }
     }

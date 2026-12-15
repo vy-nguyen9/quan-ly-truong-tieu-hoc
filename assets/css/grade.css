@@ -1,3 +1,5 @@
+@import url('grade_suggestion.css');
+
 /* ==================== STEPPER (HOÀN THIỆN THEO MẪU) ==================== */
 .stepper-wrapper {
     display: flex;

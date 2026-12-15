@@ -327,7 +327,7 @@ if ($max_active_end !== null) {
         <div class="modal-content rounded-4 border-0 shadow">
             <div class="modal-header border-bottom px-4 py-3">
                 <h5 class="modal-title fw-bold text-navy-dark" id="leaveDetailModalLabel">
-                    <i class="fa-solid fa-file-lines me-2 text-navy-bright"></i>Chi tiết đơn xin nghỉ
+                    Chi tiết đơn xin nghỉ
                 </h5>
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>

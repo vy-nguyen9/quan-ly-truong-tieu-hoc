@@ -15,6 +15,15 @@ if ($ma_hs === '') {
     exit();
 }
 
+// Xử lý đường dẫn quay lại an toàn
+$rawReturnUrl = trim($_GET['return_url'] ?? 'students.php');
+$returnUrl = 'students.php';
+if ($rawReturnUrl !== '' && !preg_match('/^(https?:)?\/\//i', $rawReturnUrl) && !str_contains($rawReturnUrl, "\n") && !str_contains($rawReturnUrl, "\r")) {
+    if (preg_match('/^students\.php(\?.*)?$/', $rawReturnUrl)) {
+        $returnUrl = $rawReturnUrl;
+    }
+}
+
 // Lấy năm học hiện tại làm mặc định
 $sql_nam_cur = "SELECT ma_nam, ngay_bat_dau, ngay_ket_thuc FROM nam_hoc WHERE CURDATE() BETWEEN ngay_bat_dau AND ngay_ket_thuc LIMIT 1";
 $res_nam_cur = mysqli_query($conn, $sql_nam_cur);
@@ -116,8 +125,7 @@ while ($rowDc = mysqli_fetch_assoc($res_all_dc)) {
 // =========================================================================
 // 2. THỜI KHÓA BIỂU FULL CỦA CẢ LỚP + DỮ LIỆU ĐIỂM DANH THEO TUẦN
 // =========================================================================
-// 2A. Lấy toàn bộ TKB của lớp (tất cả môn học & tất cả giáo viên bộ môn)
-$classTimetable = []; // [thu][tiet] => ['ten_mon' => ..., 'giao_vien' => ...]
+$classTimetable = [];
 $maxPeriod = 7;
 
 $chkTkb = mysqli_query($conn, "SHOW TABLES LIKE 'thoi_khoa_bieu'");
@@ -159,9 +167,8 @@ if ($chkTkb && mysqli_num_rows($chkTkb) > 0 && $chkCtTkb && mysqli_num_rows($chk
     }
 }
 
-// 2B. Lấy toàn bộ bản ghi điểm danh trong năm học của học sinh để tra cứu theo từng ngày & tiết
 $attSummary = ['co_mat' => 0, 'co_phep' => 0, 'khong_phep' => 0, 'tong_vang' => 0];
-$attMapByDatePeriod = []; // ['YYYY-MM-DD'][tiet] => ['type' => ..., 'label' => ..., 'ghi_chu' => ...]
+$attMapByDatePeriod = [];
 $latestAttDate = null;
 
 $chkDd = mysqli_query($conn, "SHOW TABLES LIKE 'diem_danh'");
@@ -249,8 +256,6 @@ if ($chkDd && mysqli_num_rows($chkDd) > 0) {
     }
 }
 
-// Xác định ngày Thứ 2 của tuần mặc định hiển thị:
-// Ưu tiên tuần hiện tại nếu nằm trong năm học, ngược lại lấy tuần có dữ liệu điểm danh gần nhất
 $todayStr = date('Y-m-d');
 $defaultRefDate = $todayStr;
 if (!empty($currentClass['nam_bat_dau']) && !empty($currentClass['nam_ket_thuc'])) {
@@ -262,7 +267,7 @@ if (!empty($currentClass['nam_bat_dau']) && !empty($currentClass['nam_ket_thuc']
 }
 
 $refTs = strtotime($defaultRefDate);
-$dow = (int)date('N', $refTs); // 1 (Thứ 2) -> 7 (CN)
+$dow = (int)date('N', $refTs);
 $initialMonday = date('Y-m-d', strtotime('-' . ($dow - 1) . ' days', $refTs));
 
 // =========================================================================
@@ -322,11 +327,17 @@ foreach ($gradeRows as $gr) {
     $gradesBySubject[$gr['ma_mon_hoc']][$hk] = $gr;
 }
 
-function isCommentOnlySubject(string $tenMon, string $htDg = ''): bool
+function isCommentOnlySubject(string $tenMon, string $htDg = '', int $khoi = 1): bool
 {
     $evalLow = mb_strtolower(trim($htDg), 'UTF-8');
     if ($evalLow !== '') {
-        if (str_contains($evalLow, 'nhận xét') || str_contains($evalLow, 'nhan xet') || $evalLow === 'nx') {
+        if ($evalLow === 'diem_va_chu_tu_k3') {
+            return $khoi < 3;
+        }
+        if ($evalLow === 'diem_va_chu_tu_k4') {
+            return $khoi < 4;
+        }
+        if (str_contains($evalLow, 'nhận xét') || str_contains($evalLow, 'nhan xet') || $evalLow === 'nx' || $evalLow === 'chi_nhan_xet') {
             return true;
         }
         if (str_contains($evalLow, 'điểm') || str_contains($evalLow, 'diem')) {
@@ -338,12 +349,15 @@ function isCommentOnlySubject(string $tenMon, string $htDg = ''): bool
     $commentKeywords = [
         'âm nhạc', 'mĩ thuật', 'mỹ thuật', 'đạo đức', 'giáo dục thể chất',
         'thể dục', 'hoạt động trải nghiệm', 'tự nhiên và xã hội', 'thủ công',
-        'kĩ thuật', 'kỹ thuật'
+        'kĩ thuật', 'kỹ thuật', 'tiếng pháp', 'ngoại ngữ'
     ];
     foreach ($commentKeywords as $kw) {
         if (str_contains($nameLow, $kw)) {
             return true;
         }
+    }
+    if ($khoi < 3 && (str_contains($nameLow, 'tiếng anh') || str_contains($nameLow, 'tin học'))) {
+        return true;
     }
     return false;
 }
@@ -463,15 +477,15 @@ if ($chkPcnl && mysqli_num_rows($chkPcnl) > 0) {
 
     <!-- THANH ĐIỀU HƯỚNG QUAY LẠI & THAO TÁC NHANH -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <a href="students.php" class="btn custom-btn-outline fw-semibold px-4 py-2 rounded-3">
+        <!-- <a href="<?= htmlspecialchars($returnUrl) ?>" class="btn custom-btn-outline fw-semibold px-4 py-2 rounded-3">
             &larr; Quay lại danh sách
-        </a>
+        </a> -->
 
         <div class="d-flex flex-wrap gap-2">
             <a href="transcript.php" class="btn custom-btn-outline fw-semibold px-4 py-2 rounded-3">
                 Mở trang Học bạ
             </a>
-            <a href="student_edit.php?id=<?= urlencode($ma_hs) ?>" class="btn btn-navy-bright fw-semibold px-4 py-2 rounded-3">
+            <a href="student_edit.php?id=<?= urlencode($ma_hs) ?>&return_url=<?= urlencode($returnUrl) ?>" class="btn btn-navy-bright fw-semibold px-4 py-2 rounded-3">
                 Chỉnh sửa hồ sơ
             </a>
         </div>
@@ -600,7 +614,6 @@ if ($chkPcnl && mysqli_num_rows($chkPcnl) > 0) {
 
             <!-- Chú thích màu sắc trạng thái -->
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 small">
-                <span class="text-muted">Thời khóa biểu toàn lớp (bao gồm tất cả các môn học trong tuần):</span>
                 <div class="d-flex flex-wrap align-items-center gap-3">
                     <span class="d-inline-flex align-items-center gap-1">
                         <span class="legend-swatch swatch-normal"></span> Có mặt / Bình thường
@@ -640,6 +653,7 @@ if ($chkPcnl && mysqli_num_rows($chkPcnl) > 0) {
     <section class="dossier-period-bar mb-4">
         <form method="GET" action="student_detail.php" class="row g-3 align-items-end">
             <input type="hidden" name="id" value="<?= htmlspecialchars($ma_hs) ?>">
+            <input type="hidden" name="return_url" value="<?= htmlspecialchars($returnUrl) ?>">
             <div class="col-md-4 col-sm-6">
                 <label for="selectTerm" class="form-label fw-semibold text-navy-dark">Học kỳ đánh giá</label>
                 <select id="selectTerm" name="hk" class="form-select custom-input editorial-input" onchange="this.form.submit()">
@@ -685,7 +699,7 @@ if ($chkPcnl && mysqli_num_rows($chkPcnl) > 0) {
                             $mCode = $sub['ma_mon'];
                             $dataTerm = $gradesBySubject[$mCode][$selectedTerm] ?? null;
                             $htDg = $dataTerm['hinh_thuc_danh_gia'] ?? ($sub['mh_hinh_thuc'] ?? '');
-                            $noScoreNeeded = isCommentOnlySubject($sub['ten_mon'], (string)$htDg);
+                            $noScoreNeeded = isCommentOnlySubject($sub['ten_mon'], (string)$htDg, (int)$currentClass['khoi']);
 
                             $hasAnyInput = $dataTerm !== null && (
                                 $dataTerm['diem_giua_ky'] !== null ||
@@ -704,7 +718,7 @@ if ($chkPcnl && mysqli_num_rows($chkPcnl) > 0) {
                                 <?php else: ?>
                                     <td class="text-center fw-semibold">
                                         <?php if ($dataTerm['diem_giua_ky'] !== null && $dataTerm['diem_giua_ky'] !== ''): ?>
-                                            <?= number_format((float)$dataTerm['diem_giua_ky'], 1) ?>
+                                            <?= (string)round((float)$dataTerm['diem_giua_ky']) ?>
                                         <?php elseif ($noScoreNeeded): ?>
                                             <span class="text-muted fw-normal">-</span>
                                         <?php else: ?>
@@ -718,7 +732,7 @@ if ($chkPcnl && mysqli_num_rows($chkPcnl) > 0) {
 
                                     <td class="text-center fw-semibold">
                                         <?php if ($dataTerm['diem_cuoi_ky'] !== null && $dataTerm['diem_cuoi_ky'] !== ''): ?>
-                                            <?= number_format((float)$dataTerm['diem_cuoi_ky'], 1) ?>
+                                            <?= (string)round((float)$dataTerm['diem_cuoi_ky']) ?>
                                         <?php elseif ($noScoreNeeded): ?>
                                             <span class="text-muted fw-normal">-</span>
                                         <?php else: ?>
@@ -830,7 +844,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const defaultMondayStr = <?= json_encode($initialMonday) ?>;
     const selectedYear = <?= json_encode($selectedYear) ?>;
 
-    // Lấy ngày bắt đầu & kết thúc năm học từ CSDL (fallback 05/09 -> 31/05 nếu chưa cấu hình)
     const yearParts = selectedYear.split('-');
     const fallbackStart = yearParts.length === 2 ? `${yearParts[0]}-09-05` : '2000-01-01';
     const fallbackEnd   = yearParts.length === 2 ? `${yearParts[1]}-05-31` : '2099-12-31';
@@ -916,7 +929,6 @@ document.addEventListener('DOMContentLoaded', function () {
             weekRangeText.textContent = `Tuần từ ${formatDMY(weekDays[0].dateObj)} - ${formatDMY(weekDays[5].dateObj)}`;
         }
 
-        // Khóa nút mũi tên khi chạm giới hạn đầu/cuối năm học để không trượt sang nghỉ hè
         if (btnPrevWeek) {
             btnPrevWeek.disabled = (addDays(currentMonday, -7) < minMonday);
         }
@@ -930,7 +942,6 @@ document.addEventListener('DOMContentLoaded', function () {
             rowsHtml += `<td class="text-center fw-bold text-navy-dark tkb-period-col">Tiết ${period}</td>`;
 
             weekDays.forEach(day => {
-                // Nếu ngày này nằm ngoài khung thời gian năm học (nghỉ hè / chưa khai giảng)
                 if (!day.inSchoolTerm) {
                     rowsHtml += `
                         <td class="tkb-cell text-center text-muted" style="background-color: var(--bg-surface-alt);">

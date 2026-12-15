@@ -205,7 +205,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     font-size: 12pt; 
                     line-height: 1.5;
                 }
-                .header-left { text-align: left; margin-bottom: 20px; font-weight: bold; width: 40%; text-align: center; }
+                .header-left { text-align: left; margin-bottom: 20px; font-weight: bold; width: 50%; text-align: center; }
                 .title { text-align: center; font-size: 14pt; font-weight: bold; margin-bottom: 5px; margin-top: 20px;}
                 .teacher { text-align: center; font-size: 12pt; font-weight: bold; margin-bottom: 20px; }
                 table { width: 100%; border-collapse: collapse; margin-top: 10px;}

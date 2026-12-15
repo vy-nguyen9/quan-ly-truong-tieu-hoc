@@ -1,0 +1,210 @@
+/* ==========================================================================
+   DROPDOWN 1-CLICK GỢI Ý NHẬN XÉT MÔN ĐÁNH GIÁ BẰNG CHỮ
+   ========================================================================== */
+.subject-nx-dropdown {
+    position: fixed;
+    z-index: 1085;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    box-shadow: var(--dropdown-shadow);
+    max-height: 210px;
+    overflow-y: auto;
+    display: none;
+}
+
+.subject-nx-dropdown-head {
+    padding: 6px 10px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--bg-surface-alt);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* ==========================================================================
+   BOX LỚN GIỮA MÀN HÌNH (MODAL) KHI DOUBLE-CLICK Ô NHẬN XÉT
+   ========================================================================== */
+.grade-history-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1120;
+    background: rgba(18, 25, 44, 0.56);
+    backdrop-filter: blur(2px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.grade-history-modal {
+    width: 780px;
+    max-width: 96vw;
+    max-height: 84vh;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    box-shadow: 0 20px 48px rgba(15, 23, 42, 0.28);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: gradeModalPop 0.16s ease-out;
+}
+
+@keyframes gradeModalPop {
+    from {
+        opacity: 0;
+        transform: scale(0.97) translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+.grade-history-header {
+    padding: 14px 18px;
+    background: var(--bg-surface-alt);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.grade-history-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-heading);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.grade-hist-level-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    background: var(--brand-gradient);
+    color: #ffffff;
+}
+
+.grade-history-sub {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 3px;
+}
+
+.grade-history-toolbar {
+    padding: 10px 18px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.grade-history-count {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.grade-history-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 18px;
+    background: var(--bg-surface);
+}
+
+.grade-history-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 11px 14px;
+    margin-bottom: 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--input-bg);
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.16s ease;
+}
+
+.grade-history-item:last-child {
+    margin-bottom: 0;
+}
+
+.grade-history-item:hover {
+    background: var(--bg-surface-hover);
+    border-color: var(--highlight);
+    transform: translateY(-1px);
+}
+
+.grade-history-item-num {
+    min-width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--bg-surface-alt);
+    border: 1px solid var(--border-strong);
+    color: var(--text-heading);
+    font-size: 0.76rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.grade-history-item:hover .grade-history-item-num {
+    background: var(--brand-gradient);
+    border-color: transparent;
+    color: #ffffff;
+}
+
+.grade-history-item-text {
+    flex: 1;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--text-primary);
+    word-break: break-word;
+}
+
+.grade-history-item-meta {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-accent);
+    background: rgba(194, 62, 115, 0.09);
+    border: 1px solid rgba(194, 62, 115, 0.22);
+    padding: 2px 8px;
+    border-radius: 12px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+[data-bs-theme="dark"] .grade-history-item-meta {
+    background: rgba(194, 62, 115, 0.18);
+    border-color: rgba(226, 106, 153, 0.35);
+    color: #F49AC1;
+}
+
+.grade-history-footer {
+    padding: 10px 18px;
+    background: var(--bg-surface-alt);
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}

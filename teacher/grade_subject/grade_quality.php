@@ -9,7 +9,14 @@ require_once '../../config/database.php';
 $ma_gv = $_SESSION['user_id'];
 $sql_nam = "SELECT ma_nam FROM nam_hoc WHERE CURDATE() BETWEEN ngay_bat_dau AND ngay_ket_thuc LIMIT 1";
 $result_nam = mysqli_query($conn, $sql_nam);
-$nam_hoc_hien_tai = mysqli_fetch_assoc($result_nam)['ma_nam'] ?? '2526';
+$row_nam = mysqli_fetch_assoc($result_nam);
+if (!$row_nam) {
+    // Fallback lấy năm học mới nhất có trong bảng nam_hoc thay vì hardcode sai định dạng
+    $res_latest = mysqli_query($conn, "SELECT ma_nam FROM nam_hoc ORDER BY ma_nam DESC LIMIT 1");
+    $row_nam = mysqli_fetch_assoc($res_latest);
+}
+$nam_hoc_hien_tai = $row_nam['ma_nam'] ?? '2026-2027';
+
 
 $sql_lop = "
     SELECT DISTINCT khoi, ma_nhom_lop, stt, ma_truong, chu_nhiem 
@@ -122,5 +129,7 @@ $get_dot = $_GET['dot'] ?? 'all';
 
 <input type="hidden" id="pageType" value="quality">
 <input type="hidden" id="namHocCurrent" value="<?= htmlspecialchars($nam_hoc_hien_tai) ?>">
+<input type="hidden" id="baseUrlCurrent" value="<?= htmlspecialchars($base_url) ?>">
 <?php include '../../includes/footer.php'; ?>
+<script src="<?= $base_url ?>assets/js/grade_suggestion.js"></script>
 <script src="<?= $base_url ?>assets/js/grade.js"></script>
