@@ -2,12 +2,14 @@
    3 BOX KPI NỔI BẬT ĐỒNG BỘ DASHBOARD.CSS
 ========================================================= */
 .card.kpi-box {
-    border: none !important;
-    color: #FFFFFF !important;
-    box-shadow: 0 8px 22px rgba(29, 53, 109, 0.16) !important;
-    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    border: 1px solid rgba(226, 232, 240, 0.92) !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    color: var(--text-primary) !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04) !important;
+    transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
     position: relative;
     overflow: hidden;
+    border-radius: 16px !important;
 }
 
 .card.kpi-box::before {
@@ -17,7 +19,7 @@
     left: 0;
     right: 0;
     height: 4px;
-    background: rgba(255, 255, 255, 0.28);
+    background: var(--blue-sky-primary);
 }
 
 .card.kpi-box::after {
@@ -25,43 +27,95 @@
     position: absolute;
     right: -18px;
     bottom: -24px;
-    width: 96px;
-    height: 96px;
+    width: 92px;
+    height: 92px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(3, 155, 229, 0.05);
     pointer-events: none;
 }
 
+.card.kpi-box:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 22px rgba(2, 119, 189, 0.10) !important;
+    border-color: var(--blue-sky-bright) !important;
+}
+
+/* Thẻ 1: Điểm nhấn Vàng nắng phớt nhẹ */
 .card.kpi-primary {
-    background: linear-gradient(135deg, #1D356D 0%, #2B4C96 100%) !important;
+    background: linear-gradient(135deg, #FFFFFF 0%, #FFFDF6 62%, #FEF9E7 100%) !important;
+    border-color: rgba(252, 211, 77, 0.60) !important;
+}
+.card.kpi-primary::before {
+    background: linear-gradient(90deg, var(--sun-gold), var(--sun-amber));
+}
+.card.kpi-primary::after {
+    background: rgba(255, 202, 40, 0.10);
+}
+.card.kpi-primary .kpi-value {
+    color: var(--blue-sky-deep) !important;
 }
 
+/* Thẻ 2: Xanh dương hi vọng */
 .card.kpi-secondary {
-    background: linear-gradient(135deg, #43326E 0%, #68418C 100%) !important;
+    background: linear-gradient(135deg, #FFFFFF 0%, #F5FAFF 100%) !important;
+}
+.card.kpi-secondary::before {
+    background: linear-gradient(90deg, var(--blue-sky-deep), var(--blue-sky-bright));
+}
+.card.kpi-secondary .kpi-value {
+    color: var(--blue-sky-primary) !important;
 }
 
+/* Thẻ 3: Xanh lá cỏ non */
 .card.kpi-accent {
-    background: linear-gradient(135deg, #75346D 0%, #9E417E 100%) !important;
+    background: linear-gradient(135deg, #FFFFFF 0%, #F6FDF9 100%) !important;
+}
+.card.kpi-accent::before {
+    background: linear-gradient(90deg, var(--meadow-deep), var(--meadow-grass));
+}
+.card.kpi-accent::after {
+    background: rgba(102, 187, 106, 0.08);
+}
+.card.kpi-accent .kpi-value {
+    color: var(--meadow-deep) !important;
 }
 
 .kpi-title {
-    color: rgba(255, 255, 255, 0.90) !important;
+    color: var(--text-secondary) !important;
     font-size: 0.88rem;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .kpi-value {
-    color: #FFFFFF !important;
+    color: var(--blue-sky-primary) !important;
     letter-spacing: -0.02em;
 }
 
 .kpi-unit {
-    color: rgba(255, 255, 255, 0.85) !important;
+    color: var(--text-muted) !important;
 }
 
+/* Dark Mode cho 3 box KPI */
 [data-bs-theme="dark"] .card.kpi-box {
-    box-shadow: 0 8px 24px rgba(3, 6, 15, 0.50) !important;
-    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    background: var(--dark-surface) !important;
+    box-shadow: var(--card-shadow) !important;
+    border: 1px solid var(--dark-border) !important;
+}
+
+[data-bs-theme="dark"] .card.kpi-primary {
+    background: linear-gradient(135deg, #122038 0%, rgba(250, 204, 21, 0.14) 100%) !important;
+    border-color: rgba(250, 204, 21, 0.42) !important;
+}
+[data-bs-theme="dark"] .card.kpi-primary .kpi-value {
+    color: var(--dark-moon-gold) !important;
+}
+
+[data-bs-theme="dark"] .card.kpi-secondary .kpi-value {
+    color: var(--dark-sky-primary) !important;
+}
+
+[data-bs-theme="dark"] .card.kpi-accent .kpi-value {
+    color: var(--dark-meadow-glow) !important;
 }
 
 /* Tùy chỉnh input form đồng bộ với style.css */
@@ -89,20 +143,20 @@
 }
 
 .upload-box:hover {
-    background-color: var(--bg-surface-hover);
-    border-color: var(--accent);
+    background-color: var(--blue-sky-tint, var(--bg-surface-hover));
+    border-color: var(--blue-sky-primary, var(--accent));
 }
 
 /* Trạng thái Card khi đang chỉnh sửa đơn */
 .card-editing {
-    border: 2px solid var(--highlight) !important;
-    box-shadow: 0 0 0 0.2rem rgba(194, 62, 115, 0.14) !important;
+    border: 2px solid var(--sun-amber, var(--highlight)) !important;
+    box-shadow: 0 0 0 0.2rem rgba(255, 193, 7, 0.18) !important;
 }
 
 .badge-editing {
-    background: var(--brand-gradient-soft);
-    color: var(--text-accent);
-    border: 1px solid var(--highlight);
+    background: var(--sun-warm-light, var(--brand-gradient-soft));
+    color: var(--sun-badge-text, var(--text-accent));
+    border: 1px solid var(--sun-amber, var(--highlight));
 }
 
 /* Scrollbar */
@@ -125,7 +179,7 @@
 }
 
 /* ---------------------------------------------------
-   BẢNG LỊCH SỬ ĐỒNG BỘ THEO MẪU HỆ THỐNG (NAVY HEADER + GRID)
+   BẢNG LỊCH SỬ ĐỒNG BỘ THEO MẪU HỆ THỐNG (SKY HEADER + GRID)
 --------------------------------------------------- */
 .brand-grid-table {
     border-collapse: collapse;
@@ -169,32 +223,32 @@
     background-color: var(--table-row-hover) !important;
 }
 
-/* Trạng thái chữ tô màu trực tiếp (không có box bọc ngoài) */
+/* Trạng thái chữ tô màu trực tiếp đồng bộ màu cỏ non - nắng ấm - đỏ báo lỗi */
 .status-text-approved {
-    color: var(--primary);
+    color: var(--meadow-deep, var(--status-success));
     font-weight: 700;
 }
 
 [data-bs-theme="dark"] .status-text-approved {
-    color: var(--text-accent);
+    color: var(--dark-meadow-glow, var(--text-accent));
 }
 
 .status-text-pending {
-    color: var(--status-warning);
+    color: var(--sun-badge-text, var(--status-warning));
     font-weight: 700;
+}
+
+[data-bs-theme="dark"] .status-text-pending {
+    color: var(--dark-moon-gold, #FBBF24);
 }
 
 .status-text-rejected {
-    color: var(--highlight);
+    color: var(--status-danger);
     font-weight: 700;
 }
 
-[data-bs-theme="dark"] .status-text-rejected {
-    color: var(--status-danger);
-}
-
 /* ---------------------------------------------------
-   THANH PHÂN TRANG CUỐI BẢNG (ĐỒNG BỘ MẪU ẢNH)
+   THANH PHÂN TRANG CUỐI BẢNG
 --------------------------------------------------- */
 .page-nav-btn {
     min-width: 34px;
@@ -215,20 +269,20 @@
 }
 
 .page-nav-btn:hover:not(:disabled):not(.active) {
-    background-color: var(--bg-surface-hover);
-    color: var(--primary);
+    background-color: var(--blue-sky-tint, var(--bg-surface-hover));
+    color: var(--blue-sky-deep, var(--primary));
 }
 
 .page-nav-btn.active {
     background-color: var(--bg-surface);
-    border-color: var(--primary);
-    color: var(--primary);
+    border-color: var(--blue-sky-primary, var(--primary));
+    color: var(--blue-sky-primary, var(--primary));
     font-weight: 700;
 }
 
 [data-bs-theme="dark"] .page-nav-btn.active {
-    border-color: var(--text-accent);
-    color: var(--text-accent);
+    border-color: var(--dark-sky-primary, var(--text-accent));
+    color: var(--dark-sky-primary, var(--text-accent));
 }
 
 .page-nav-btn:disabled {
@@ -251,7 +305,7 @@
 }
 
 .pagination-size-select:focus {
-    border-color: var(--primary);
+    border-color: var(--blue-sky-primary, var(--primary));
     box-shadow: 0 0 0 0.18rem var(--input-focus-ring);
 }
 

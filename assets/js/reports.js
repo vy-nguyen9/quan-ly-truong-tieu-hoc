@@ -10,13 +10,24 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnGoCompare = document.getElementById('btnGoCompare');
     const btnBackReports = document.getElementById('btnBackReports');
 
+    // Bảng màu biểu đồ đồng bộ Dashboard (Xanh trời - Cỏ non - Vàng nắng - Đỏ san hô)
     const avesChartColors = {
-        teal:    '#0D9488',
-        navy:    '#1D356D',
-        plum:    '#6E4A94',
-        magenta: '#C23E73',
-        amber:   '#D97706'
+        meadow:   '#16A34A', // Xanh lá cỏ non (Hoàn thành tốt / Tiến bộ)
+        sky:      '#0288D1', // Xanh dương trời (Hoàn thành / Học kỳ 1)
+        skyLight: '#38BDF8', // Xanh trời sáng
+        sun:      '#F59E0B', // Vàng nắng (Nghỉ có phép / Cảnh báo nhẹ)
+        sunText:  '#D97706', // Vàng hổ phách đậm cho chữ
+        coral:    '#EF4444', // Đỏ san hô (Chưa hoàn thành / Giảm sút)
+        coralText:'#DC2626'  // Đỏ đậm cho chữ
     };
+
+    function getChartThemeOptions() {
+        const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+        return {
+            textColor: isDark ? '#CBD5E1' : '#475569',
+            gridColor: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(203, 213, 225, 0.55)'
+        };
+    }
 
     let charts = {
         subject: null,
@@ -67,6 +78,10 @@ document.addEventListener('DOMContentLoaded', function () {
             termFilterBox?.classList.add('d-none');
             thresholdFilterBox?.classList.remove('d-none');
         }
+
+        if (currentReportData) {
+            populatePrintReportSheet(currentReportData);
+        }
     }
 
     tabAcademic?.addEventListener('click', () => switchTab('academic'));
@@ -116,6 +131,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (currentTab === 'attendance') switchTab('academic');
                 }
                 renderSingleTermView(data);
+                populatePrintReportSheet(data);
                 if (data.is_cn && data.attendance) {
                     absState.page = 1;
                     renderAttendanceView(data.attendance);
@@ -155,6 +171,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('kpiExcellentCount').textContent = data.count_t;
         document.getElementById('kpiFailCount').textContent = data.count_c;
 
+        const theme = getChartThemeOptions();
         const ctxSub = document.getElementById('chartSubjectBreakdown');
         if (ctxSub) {
             if (charts.subject) charts.subject.destroy();
@@ -166,20 +183,20 @@ document.addEventListener('DOMContentLoaded', function () {
                         {
                             label: 'Hoàn thành tốt (T)',
                             data: data.subject_stats.map(s => s.T),
-                            backgroundColor: avesChartColors.teal,
-                            borderRadius: 5
+                            backgroundColor: avesChartColors.meadow,
+                            borderRadius: 6
                         },
                         {
                             label: 'Hoàn thành (H)',
                             data: data.subject_stats.map(s => s.H),
-                            backgroundColor: avesChartColors.navy,
-                            borderRadius: 5
+                            backgroundColor: avesChartColors.sky,
+                            borderRadius: 6
                         },
                         {
                             label: 'Chưa hoàn thành (C)',
                             data: data.subject_stats.map(s => s.C),
-                            backgroundColor: avesChartColors.magenta,
-                            borderRadius: 5
+                            backgroundColor: avesChartColors.coral,
+                            borderRadius: 6
                         }
                     ]
                 },
@@ -187,11 +204,22 @@ document.addEventListener('DOMContentLoaded', function () {
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: { labels: { usePointStyle: true, padding: 14 } }
+                        legend: {
+                            labels: { usePointStyle: true, padding: 14, color: theme.textColor }
+                        }
                     },
                     scales: {
-                        x: { stacked: true, grid: { display: false } },
-                        y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
+                        x: {
+                            stacked: true,
+                            grid: { display: false },
+                            ticks: { color: theme.textColor }
+                        },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            grid: { color: theme.gridColor },
+                            ticks: { stepSize: 1, color: theme.textColor }
+                        }
                     }
                 }
             });
@@ -234,13 +262,13 @@ document.addEventListener('DOMContentLoaded', function () {
                             <div class="fw-semibold text-navy-dark small">${escapeHtml(st.ho_ten)}</div>
                             <div class="text-muted" style="font-size: 0.76rem;">Cần hỗ trợ: ${escapeHtml((st.mon_c || []).join(', '))}</div>
                         </div>
-                        <span class="fw-bold small" style="color: #C23E73;">${st.count_c} môn C</span>
+                        <span class="fw-bold small" style="color: ${avesChartColors.coralText};">${st.count_c} môn C</span>
                     </div>
                 `).join('');
             } else {
                 listBox.innerHTML = `
                     <div class="text-center py-4 px-2 rounded-3 border bg-body-tertiary">
-                        <div class="fw-semibold small mb-1" style="color: #0D9488;">
+                        <div class="fw-semibold small mb-1" style="color: ${avesChartColors.meadow};">
                             <i class="fa-solid fa-circle-check me-1"></i>100% học sinh hoàn thành chương trình
                         </div>
                         <div class="text-muted" style="font-size: 0.78rem;">Chưa ghi nhận môn học nào ở mức Chưa hoàn thành (C) trong kỳ này.</div>
@@ -251,6 +279,470 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // =========================================================================
+    // 1B. BÁO CÁO HÀNH CHÍNH (IN / PDF & XUẤT EXCEL .XLSX)
+    // =========================================================================
+    function getReportContextMeta() {
+        const rawClassText = selectClass?.options[selectClass.selectedIndex]?.text || '';
+        const cleanClassName = rawClassText.replace(/^Lớp\s*/i, '').trim() || '---';
+        const termVal = selectTerm?.value || 'HK1';
+        const termLabel = termVal === 'HK1' ? 'Học kỳ 1' : 'Học kỳ 2';
+        const schoolName = (currentReportData?.ten_truong || '').trim();
+
+        return {
+            namHoc: namHoc || '---',
+            tenLop: cleanClassName,
+            hocKyCode: termVal,
+            hocKyLabel: termLabel,
+            tenTruong: schoolName ? schoolName.toUpperCase() : 'TRƯỜNG TIỂU HỌC ..............................'
+        };
+    }
+
+    function executeCleanA4Print() {
+        const sourceSheet = document.getElementById('printReportSheet');
+        if (!sourceSheet) return;
+
+        let mount = document.getElementById('directPrintMount');
+        if (!mount) {
+            mount = document.createElement('div');
+            mount.id = 'directPrintMount';
+            document.body.appendChild(mount);
+        }
+
+        mount.innerHTML = '';
+        const clonedSheet = sourceSheet.cloneNode(true);
+        clonedSheet.removeAttribute('id');
+        mount.appendChild(clonedSheet);
+
+        document.body.classList.add('printing-a4-report');
+
+        const cleanup = () => {
+            document.body.classList.remove('printing-a4-report');
+            if (mount) mount.innerHTML = '';
+            window.removeEventListener('afterprint', cleanup);
+        };
+        window.addEventListener('afterprint', cleanup);
+
+        setTimeout(() => {
+            window.print();
+        }, 80);
+    }
+
+    document.getElementById('btnPrintReport')?.addEventListener('click', function () {
+        if (!currentReportData) {
+            alert('Dữ liệu báo cáo đang được tải, vui lòng thử lại sau giây lát.');
+            return;
+        }
+        populatePrintReportSheet(currentReportData);
+        const modalEl = document.getElementById('printPreviewModal');
+        if (modalEl && typeof bootstrap !== 'undefined') {
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        } else {
+            executeCleanA4Print();
+        }
+    });
+
+    document.getElementById('btnTriggerBrowserPrint')?.addEventListener('click', function () {
+        executeCleanA4Print();
+    });
+
+    function getAttendanceReportRows(data) {
+        const baseStudents = Array.isArray(data?.report_students) ? data.report_students : [];
+        const attStudents = Array.isArray(data?.attendance?.students) ? data.attendance.students : [];
+        const attMap = {};
+        attStudents.forEach(item => {
+            attMap[item.ma_hoc_sinh] = item;
+        });
+
+        return baseStudents.map(st => {
+            const att = attMap[st.ma_hoc_sinh] || { co_phep: 0, khong_phep: 0, tong_nghi: 0 };
+            const coPhep = Number(att.co_phep) || 0;
+            const khongPhep = Number(att.khong_phep) || 0;
+            const tongNghi = Number(att.tong_nghi) || (coPhep + khongPhep);
+            return {
+                ma_hoc_sinh: st.ma_hoc_sinh,
+                ho_ten: st.ho_ten || '',
+                ngay_sinh: st.ngay_sinh || '',
+                gioi_tinh: st.gioi_tinh || '',
+                co_phep: coPhep,
+                khong_phep: khongPhep,
+                tong_nghi: tongNghi
+            };
+        });
+    }
+
+    function populatePrintReportSheet(data) {
+        const sheet = document.getElementById('printReportSheet');
+        if (!sheet || !data) return;
+
+        const meta = getReportContextMeta();
+        const schoolEl = document.getElementById('printSchoolName');
+        const titleEl = document.getElementById('printDocTitle');
+        const yearEl = document.getElementById('printMetaYear');
+        const classEl = document.getElementById('printMetaClass');
+        const termWrapEl = document.getElementById('printMetaTermWrap');
+        const termEl = document.getElementById('printMetaTerm');
+        const thead = document.getElementById('printReportTableHead');
+        const tbody = document.getElementById('printReportTableBody');
+        const noticeEl = document.getElementById('printBusinessNotice');
+
+        if (schoolEl) schoolEl.textContent = meta.tenTruong;
+        if (yearEl) yearEl.textContent = meta.namHoc;
+        if (classEl) classEl.textContent = meta.tenLop;
+        if (termEl) termEl.textContent = meta.hocKyLabel;
+
+        if (currentTab === 'attendance') {
+            if (titleEl) titleEl.textContent = 'DANH SÁCH THỐNG KÊ CHUYÊN CẦN CỦA HỌC SINH';
+            if (termWrapEl) termWrapEl.classList.add('d-none');
+
+            if (thead) {
+                thead.innerHTML = `
+                    <tr>
+                        <th rowspan="2" style="width: 6%;">STT</th>
+                        <th rowspan="2" style="width: 30%;">Họ và tên</th>
+                        <th rowspan="2" style="width: 15%;">Ngày sinh</th>
+                        <th rowspan="2" style="width: 11%;">Giới tính</th>
+                        <th colspan="3" style="width: 38%;">Số ngày nghỉ</th>
+                    </tr>
+                    <tr>
+                        <th style="width: 12.5%;">Có phép</th>
+                        <th style="width: 13%;">Không phép</th>
+                        <th style="width: 12.5%;">Tổng</th>
+                    </tr>
+                `;
+            }
+
+            const attRows = getAttendanceReportRows(data);
+            if (tbody) {
+                if (attRows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center">Lớp hiện chưa có danh sách học sinh.</td></tr>';
+                } else {
+                    tbody.innerHTML = attRows.map((st, idx) => `
+                        <tr>
+                            <td class="col-center">${idx + 1}</td>
+                            <td class="col-left">${escapeHtml(st.ho_ten)}</td>
+                            <td class="col-center">${escapeHtml(st.ngay_sinh)}</td>
+                            <td class="col-center">${escapeHtml(st.gioi_tinh)}</td>
+                            <td class="col-center">${st.co_phep}</td>
+                            <td class="col-center">${st.khong_phep}</td>
+                            <td class="col-center fw-bold">${st.tong_nghi}</td>
+                        </tr>
+                    `).join('');
+                }
+            }
+
+            if (noticeEl) {
+                if (!data.ten_truong) {
+                    noticeEl.innerHTML = '<div><i class="fa-solid fa-circle-info me-1"></i>CSDL chưa có thông tin Cơ quan chủ quản và Tên trường cho lớp này nên phần tiêu ngữ bên trái đang để dòng chờ bổ sung.</div>';
+                    noticeEl.classList.remove('d-none');
+                } else {
+                    noticeEl.classList.add('d-none');
+                    noticeEl.innerHTML = '';
+                }
+            }
+            return;
+        }
+
+        if (titleEl) titleEl.textContent = 'DANH SÁCH TỔNG HỢP KẾT QUẢ ĐÁNH GIÁ HỌC TẬP HỌC SINH';
+        if (termWrapEl) termWrapEl.classList.remove('d-none');
+
+        if (thead) {
+            thead.innerHTML = `
+                <tr>
+                    <th style="width: 5%;">STT</th>
+                    <th style="width: 23%;">Họ và tên</th>
+                    <th style="width: 12%;">Ngày sinh</th>
+                    <th style="width: 9%;">Giới tính</th>
+                    <th style="width: 20%;">Đánh giá kết quả giáo dục</th>
+                    <th style="width: 20%;">Danh hiệu</th>
+                    <th style="width: 11%;">Được lên lớp</th>
+                </tr>
+            `;
+        }
+
+        const rows = Array.isArray(data.report_students) ? data.report_students : [];
+        if (tbody) {
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center">Lớp hiện chưa có danh sách học sinh.</td></tr>';
+            } else {
+                tbody.innerHTML = rows.map((st, idx) => `
+                    <tr>
+                        <td class="col-center">${idx + 1}</td>
+                        <td class="col-left">${escapeHtml(st.ho_ten)}</td>
+                        <td class="col-center">${escapeHtml(st.ngay_sinh)}</td>
+                        <td class="col-center">${escapeHtml(st.gioi_tinh)}</td>
+                        <td class="col-center">${escapeHtml(st.ket_qua_giao_duc)}</td>
+                        <td class="col-center">${escapeHtml(st.danh_hieu)}</td>
+                        <td class="col-center fw-bold">${st.duoc_len_lop ? 'X' : ''}</td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        if (noticeEl) {
+            const notices = [];
+            if (!data.can_view_hoc_ba) {
+                notices.push('Bạn đang truy cập với phạm vi Giáo viên bộ môn: Cột "Đánh giá kết quả giáo dục", "Danh hiệu" và "Được lên lớp" thuộc thẩm quyền tổng hợp cuối năm của Giáo viên chủ nhiệm trong bảng Học bạ nên được để trống.');
+            } else if (rows.length > 0) {
+                const missingCount = rows.filter(r => !r.ket_qua_giao_duc).length;
+                if (missingCount > 0) {
+                    notices.push(`Lưu ý nghiệp vụ (Thông tư 27/2020/TT-BGDĐT): Hiện có ${missingCount}/${rows.length} học sinh chưa có dữ liệu tổng hợp đánh giá cả năm / xét lên lớp trong bảng Học bạ (do đang trong kỳ học hoặc chưa ký chốt học bạ). Các ô chưa đủ dữ liệu được giữ trống đúng quy định.`);
+                }
+            }
+            if (!data.ten_truong) {
+                notices.push('CSDL chưa có thông tin Cơ quan chủ quản và Tên trường cho lớp này nên phần tiêu ngữ bên trái đang để dòng chờ bổ sung.');
+            }
+
+            if (notices.length > 0) {
+                noticeEl.innerHTML = notices.map(msg => `<div><i class="fa-solid fa-circle-info me-1"></i>${escapeHtml(msg)}</div>`).join('');
+                noticeEl.classList.remove('d-none');
+            } else {
+                noticeEl.classList.add('d-none');
+                noticeEl.innerHTML = '';
+            }
+        }
+    }
+
+    function applyTimesNewRomanWorkbookStyles(ws, { totalCols, headerStartRow, headerEndRow, dataStartRow, dataEndRow, leftAlignCols = [], boldCols = [] }) {
+        const thinBorder = {
+            top:    { style: 'thin', color: { rgb: '000000' } },
+            bottom: { style: 'thin', color: { rgb: '000000' } },
+            left:   { style: 'thin', color: { rgb: '000000' } },
+            right:  { style: 'thin', color: { rgb: '000000' } }
+        };
+
+        const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:A1');
+        ws['!rows'] = ws['!rows'] || [];
+        ws['!rows'][0] = { hpt: 20 };
+        ws['!rows'][1] = { hpt: 22 };
+        ws['!rows'][3] = { hpt: 26 };
+        ws['!rows'][4] = { hpt: 20 };
+        for (let hr = headerStartRow; hr <= headerEndRow; hr++) {
+            ws['!rows'][hr] = { hpt: 24 };
+        }
+
+        for (let R = range.s.r; R <= range.e.r; ++R) {
+            for (let C = 0; C < totalCols; ++C) {
+                const cellRef = XLSX.utils.encode_cell({ r: R, c: C });
+                if (!ws[cellRef]) {
+                    ws[cellRef] = { t: 's', v: '' };
+                }
+
+                if (R === 0 || R === 1) {
+                    const isBold = (R === 1 || C >= Math.ceil(totalCols / 2));
+                    ws[cellRef].s = {
+                        font: { name: 'Times New Roman', sz: 12, bold: isBold, color: { rgb: '000000' } },
+                        alignment: { horizontal: 'center', vertical: 'center', wrapText: true }
+                    };
+                } else if (R === 3) {
+                    ws[cellRef].s = {
+                        font: { name: 'Times New Roman', sz: 14, bold: true, color: { rgb: '000000' } },
+                        alignment: { horizontal: 'center', vertical: 'center', wrapText: true }
+                    };
+                } else if (R === 4) {
+                    ws[cellRef].s = {
+                        font: { name: 'Times New Roman', sz: 12, italic: true, color: { rgb: '000000' } },
+                        alignment: { horizontal: 'center', vertical: 'center', wrapText: true }
+                    };
+                } else if (R >= headerStartRow && R <= headerEndRow) {
+                    ws[cellRef].s = {
+                        font: { name: 'Times New Roman', sz: 12, bold: true, color: { rgb: '000000' } },
+                        alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+                        border: thinBorder
+                    };
+                } else if (R >= dataStartRow && R <= dataEndRow) {
+                    const alignH = leftAlignCols.includes(C) ? 'left' : 'center';
+                    const isBoldCol = boldCols.includes(C);
+                    ws[cellRef].s = {
+                        font: { name: 'Times New Roman', sz: 12, bold: isBoldCol, color: { rgb: '000000' } },
+                        alignment: { horizontal: alignH, vertical: 'center', wrapText: true },
+                        border: thinBorder
+                    };
+                } else {
+                    const isDateRow = (R === dataEndRow + 2);
+                    const isRoleRow = (R === dataEndRow + 3);
+                    const isNoteRow = (R === dataEndRow + 4);
+                    ws[cellRef].s = {
+                        font: {
+                            name: 'Times New Roman',
+                            sz: 12,
+                            bold: isRoleRow,
+                            italic: (isDateRow || isNoteRow),
+                            color: { rgb: '000000' }
+                        },
+                        alignment: { horizontal: 'center', vertical: 'center', wrapText: true }
+                    };
+                }
+            }
+        }
+    }
+
+    document.getElementById('btnExportReportExcel')?.addEventListener('click', function () {
+        if (!currentReportData) {
+            alert('Chưa có dữ liệu báo cáo để xuất Excel!');
+            return;
+        }
+        if (typeof XLSX === 'undefined') {
+            alert('Không tải được thư viện xuất Excel. Vui lòng kiểm tra kết nối mạng và thử lại.');
+            return;
+        }
+
+        const meta = getReportContextMeta();
+        const safeClass = meta.tenLop.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const safeYear = meta.namHoc.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+        if (currentTab === 'attendance') {
+            const attRows = getAttendanceReportRows(currentReportData);
+            const sheetData = [
+                ['..................................................', '', '', '', 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', '', ''],
+                [meta.tenTruong, '', '', '', 'Độc lập - Tự do - Hạnh phúc', '', ''],
+                ['', '', '', '', '', '', ''],
+                ['DANH SÁCH THỐNG KÊ CHUYÊN CẦN CỦA HỌC SINH', '', '', '', '', '', ''],
+                [`Năm học: ${meta.namHoc}  |  Lớp: ${meta.tenLop}`, '', '', '', '', '', ''],
+                ['', '', '', '', '', '', ''],
+                ['STT', 'Họ và tên', 'Ngày sinh', 'Giới tính', 'Số ngày nghỉ', '', ''],
+                ['', '', '', '', 'Có phép', 'Không phép', 'Tổng']
+            ];
+
+            attRows.forEach((st, idx) => {
+                sheetData.push([
+                    idx + 1,
+                    st.ho_ten,
+                    st.ngay_sinh,
+                    st.gioi_tinh,
+                    st.co_phep,
+                    st.khong_phep,
+                    st.tong_nghi
+                ]);
+            });
+
+            const dataStartRow = 8;
+            const dataEndRow = dataStartRow + Math.max(0, attRows.length - 1);
+
+            sheetData.push(['', '', '', '', '', '', '']);
+            sheetData.push(['', '', '', '', '................, ngày ...... tháng ...... năm 20....', '', '']);
+            sheetData.push(['GIÁO VIÊN CHỦ NHIỆM', '', '', '', 'HIỆU TRƯỞNG', '', '']);
+            sheetData.push(['(Ký và ghi rõ họ tên)', '', '', '', '(Ký và đóng dấu)', '', '']);
+
+            const signBaseRow = dataEndRow + 1;
+            const ws = XLSX.utils.aoa_to_sheet(sheetData);
+            ws['!merges'] = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+                { s: { r: 0, c: 4 }, e: { r: 0, c: 6 } },
+                { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } },
+                { s: { r: 1, c: 4 }, e: { r: 1, c: 6 } },
+                { s: { r: 3, c: 0 }, e: { r: 3, c: 6 } },
+                { s: { r: 4, c: 0 }, e: { r: 4, c: 6 } },
+                { s: { r: 6, c: 0 }, e: { r: 7, c: 0 } },
+                { s: { r: 6, c: 1 }, e: { r: 7, c: 1 } },
+                { s: { r: 6, c: 2 }, e: { r: 7, c: 2 } },
+                { s: { r: 6, c: 3 }, e: { r: 7, c: 3 } },
+                { s: { r: 6, c: 4 }, e: { r: 6, c: 6 } },
+                { s: { r: signBaseRow + 1, c: 4 }, e: { r: signBaseRow + 1, c: 6 } },
+                { s: { r: signBaseRow + 2, c: 0 }, e: { r: signBaseRow + 2, c: 3 } },
+                { s: { r: signBaseRow + 2, c: 4 }, e: { r: signBaseRow + 2, c: 6 } },
+                { s: { r: signBaseRow + 3, c: 0 }, e: { r: signBaseRow + 3, c: 3 } },
+                { s: { r: signBaseRow + 3, c: 4 }, e: { r: signBaseRow + 3, c: 6 } }
+            ];
+
+            ws['!cols'] = [
+                { wch: 8 },
+                { wch: 30 },
+                { wch: 16 },
+                { wch: 13 },
+                { wch: 14 },
+                { wch: 15 },
+                { wch: 14 }
+            ];
+
+            applyTimesNewRomanWorkbookStyles(ws, {
+                totalCols: 7,
+                headerStartRow: 6,
+                headerEndRow: 7,
+                dataStartRow,
+                dataEndRow,
+                leftAlignCols: [1],
+                boldCols: [6]
+            });
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'ThongKeChuyenCan');
+            XLSX.writeFile(wb, `Danh_sach_chuyen_can_${safeClass}_${safeYear}.xlsx`);
+            return;
+        }
+
+        const rows = Array.isArray(currentReportData.report_students) ? currentReportData.report_students : [];
+        const sheetData = [
+            ['..................................................', '', '', '', 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', '', ''],
+            [meta.tenTruong, '', '', '', 'Độc lập - Tự do - Hạnh phúc', '', ''],
+            ['', '', '', '', '', '', ''],
+            ['DANH SÁCH TỔNG HỢP KẾT QUẢ ĐÁNH GIÁ VÀ RÈN LUYỆN HỌC SINH', '', '', '', '', '', ''],
+            [`Năm học: ${meta.namHoc}  |  Lớp: ${meta.tenLop}  |  Học kỳ: ${meta.hocKyLabel}`, '', '', '', '', '', ''],
+            ['', '', '', '', '', '', ''],
+            ['STT', 'Họ và tên', 'Ngày sinh', 'Giới tính', 'Đánh giá kết quả giáo dục', 'Danh hiệu', 'Được lên lớp']
+        ];
+
+        rows.forEach((st, idx) => {
+            sheetData.push([
+                idx + 1,
+                st.ho_ten || '',
+                st.ngay_sinh || '',
+                st.gioi_tinh || '',
+                st.ket_qua_giao_duc || '',
+                st.danh_hieu || '',
+                st.duoc_len_lop ? 'X' : ''
+            ]);
+        });
+
+        const dataStartRow = 7;
+        const dataEndRow = dataStartRow + Math.max(0, rows.length - 1);
+
+        sheetData.push(['', '', '', '', '', '', '']);
+        sheetData.push(['', '', '', '', '................, ngày ...... tháng ...... năm 20....', '', '']);
+        sheetData.push(['GIÁO VIÊN CHỦ NHIỆM', '', '', '', 'HIỆU TRƯỞNG', '', '']);
+        sheetData.push(['(Ký và ghi rõ họ tên)', '', '', '', '(Ký và đóng dấu)', '', '']);
+
+        const signBaseRow = dataEndRow + 1;
+        const ws = XLSX.utils.aoa_to_sheet(sheetData);
+        ws['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+            { s: { r: 0, c: 4 }, e: { r: 0, c: 6 } },
+            { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } },
+            { s: { r: 1, c: 4 }, e: { r: 1, c: 6 } },
+            { s: { r: 3, c: 0 }, e: { r: 3, c: 6 } },
+            { s: { r: 4, c: 0 }, e: { r: 4, c: 6 } },
+            { s: { r: signBaseRow + 1, c: 4 }, e: { r: signBaseRow + 1, c: 6 } },
+            { s: { r: signBaseRow + 2, c: 0 }, e: { r: signBaseRow + 2, c: 3 } },
+            { s: { r: signBaseRow + 2, c: 4 }, e: { r: signBaseRow + 2, c: 6 } },
+            { s: { r: signBaseRow + 3, c: 0 }, e: { r: signBaseRow + 3, c: 3 } },
+            { s: { r: signBaseRow + 3, c: 4 }, e: { r: signBaseRow + 3, c: 6 } }
+        ];
+
+        ws['!cols'] = [
+            { wch: 8 },
+            { wch: 28 },
+            { wch: 15 },
+            { wch: 12 },
+            { wch: 28 },
+            { wch: 32 },
+            { wch: 15 }
+        ];
+
+        applyTimesNewRomanWorkbookStyles(ws, {
+            totalCols: 7,
+            headerStartRow: 6,
+            headerEndRow: 6,
+            dataStartRow,
+            dataEndRow,
+            leftAlignCols: [1],
+            boldCols: [6]
+        });
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'DanhSachDanhGia');
+        XLSX.writeFile(wb, `Danh_sach_danh_gia_ren_luyen_${safeClass}_${safeYear}_${meta.hocKyCode}.xlsx`);
+    });
+
+    // =========================================================================
     // 2. TRANG SO SÁNH 2 HỌC KỲ (report_compare.php)
     // =========================================================================
     function renderCompareView(data) {
@@ -258,7 +750,6 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('kpiDeclinedCount').textContent = data.declined_count;
         document.getElementById('kpiStableCount').textContent = data.stable_count;
 
-        // Khối tổng hợp học sinh tiến bộ toàn diện mọi mặt
         const holisticList = data.holistic_improved || [];
         const holisticTotalEl = document.getElementById('holisticImprovedTotal');
         const holisticGridEl = document.getElementById('holisticImprovedGrid');
@@ -285,7 +776,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                         ${escapeHtml(preview + extra)}
                                     </div>
                                 </div>
-                                <span class="fw-bold small text-nowrap" style="color: #0D9488;">+${st.up_count} mặt</span>
+                                <span class="fw-bold small text-nowrap" style="color: ${avesChartColors.meadow};">+${st.up_count} mặt</span>
                             </div>
                         </div>
                     `;
@@ -293,7 +784,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
-        // 1. Biểu đồ CỘT đối chiếu số lượng mức đạt giữa HK1 và HK2
+        const theme = getChartThemeOptions();
         const ctxCmp = document.getElementById('chartTermComparison');
         if (ctxCmp) {
             if (charts.termCompare) charts.termCompare.destroy();
@@ -305,14 +796,14 @@ document.addEventListener('DOMContentLoaded', function () {
                         {
                             label: 'Học kỳ 1',
                             data: [data.term_compare.HK1.T, data.term_compare.HK1.H, data.term_compare.HK1.C],
-                            backgroundColor: avesChartColors.navy,
+                            backgroundColor: avesChartColors.sky,
                             borderRadius: 7,
                             barPercentage: 0.55
                         },
                         {
                             label: 'Học kỳ 2',
                             data: [data.term_compare.HK2.T, data.term_compare.HK2.H, data.term_compare.HK2.C],
-                            backgroundColor: avesChartColors.teal,
+                            backgroundColor: avesChartColors.meadow,
                             borderRadius: 7,
                             barPercentage: 0.55
                         }
@@ -322,17 +813,25 @@ document.addEventListener('DOMContentLoaded', function () {
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: { labels: { usePointStyle: true, padding: 16 } }
+                        legend: {
+                            labels: { usePointStyle: true, padding: 16, color: theme.textColor }
+                        }
                     },
                     scales: {
-                        x: { grid: { display: false } },
-                        y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: theme.textColor }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: theme.gridColor },
+                            ticks: { stepSize: 1, color: theme.textColor }
+                        }
                     }
                 }
             });
         }
 
-        // 2. Sơ đồ đường biến động theo từng môn học (HK1 -> HK2)
         const ctxTrend = document.getElementById('chartSubjectTrend');
         if (ctxTrend) {
             if (charts.subjectTrend) charts.subjectTrend.destroy();
@@ -345,12 +844,12 @@ document.addEventListener('DOMContentLoaded', function () {
                         {
                             label: 'Số lượt tiến bộ',
                             data: subTrend.map(s => s.up),
-                            borderColor: avesChartColors.teal,
-                            backgroundColor: 'rgba(13, 148, 136, 0.12)',
+                            borderColor: avesChartColors.meadow,
+                            backgroundColor: 'rgba(22, 163, 74, 0.14)',
                             fill: true,
                             tension: 0.35,
                             borderWidth: 3,
-                            pointBackgroundColor: avesChartColors.teal,
+                            pointBackgroundColor: avesChartColors.meadow,
                             pointBorderColor: '#ffffff',
                             pointBorderWidth: 2,
                             pointRadius: 5
@@ -358,12 +857,12 @@ document.addEventListener('DOMContentLoaded', function () {
                         {
                             label: 'Số lượt giảm sút',
                             data: subTrend.map(s => s.down),
-                            borderColor: avesChartColors.magenta,
-                            backgroundColor: 'rgba(194, 62, 115, 0.12)',
+                            borderColor: avesChartColors.coral,
+                            backgroundColor: 'rgba(239, 68, 68, 0.12)',
                             fill: true,
                             tension: 0.35,
                             borderWidth: 3,
-                            pointBackgroundColor: avesChartColors.magenta,
+                            pointBackgroundColor: avesChartColors.coral,
                             pointBorderColor: '#ffffff',
                             pointBorderWidth: 2,
                             pointRadius: 5
@@ -374,11 +873,20 @@ document.addEventListener('DOMContentLoaded', function () {
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: { labels: { usePointStyle: true, padding: 14 } }
+                        legend: {
+                            labels: { usePointStyle: true, padding: 14, color: theme.textColor }
+                        }
                     },
                     scales: {
-                        x: { grid: { display: false } },
-                        y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: theme.textColor }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: theme.gridColor },
+                            ticks: { stepSize: 1, color: theme.textColor }
+                        }
                     }
                 }
             });
@@ -404,8 +912,8 @@ document.addEventListener('DOMContentLoaded', function () {
         } else {
             tbody.innerHTML = pageItems.map((item, idx) => {
                 const evalHtml = item.trend === 'UP'
-                    ? '<span class="fw-bold" style="color: #0D9488;">Tiến bộ</span>'
-                    : '<span class="fw-bold" style="color: #C23E73;">Giảm sút</span>';
+                    ? `<span class="fw-bold" style="color: ${avesChartColors.meadow};">Tiến bộ</span>`
+                    : `<span class="fw-bold" style="color: ${avesChartColors.coralText};">Giảm sút</span>`;
 
                 return `
                     <tr>
@@ -482,6 +990,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function renderAttendanceView(att) {
+        const theme = getChartThemeOptions();
         const ctxAbs = document.getElementById('chartMonthlyAbsence');
         if (ctxAbs) {
             if (charts.monthlyAbsence) charts.monthlyAbsence.destroy();
@@ -493,12 +1002,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     datasets: [{
                         label: 'Số buổi nghỉ',
                         data: att.monthly,
-                        borderColor: avesChartColors.magenta,
-                        backgroundColor: 'rgba(194, 62, 115, 0.14)',
+                        borderColor: avesChartColors.sun,
+                        backgroundColor: 'rgba(245, 158, 11, 0.16)',
                         fill: true,
                         tension: 0.35,
                         borderWidth: 3,
-                        pointBackgroundColor: avesChartColors.navy,
+                        pointBackgroundColor: avesChartColors.sky,
                         pointBorderColor: '#ffffff',
                         pointBorderWidth: 2,
                         pointRadius: 5
@@ -507,8 +1016,21 @@ document.addEventListener('DOMContentLoaded', function () {
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { usePointStyle: true, padding: 14, color: theme.textColor }
+                        }
+                    },
                     scales: {
-                        y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: theme.textColor }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: theme.gridColor },
+                            ticks: { stepSize: 1, color: theme.textColor }
+                        }
                     }
                 }
             });
@@ -579,8 +1101,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 const isRowOverThreshold = rec.buoi_thu >= threshold;
 
                 const typeHtml = rec.loai_nghi === 'CO_PHEP'
-                    ? `<span class="fw-semibold" style="color: ${avesChartColors.amber};">${escapeHtml(rec.ten_loai_nghi)}</span>`
-                    : `<span class="fw-semibold" style="color: ${avesChartColors.magenta};">${escapeHtml(rec.ten_loai_nghi)}</span>`;
+                    ? `<span class="fw-semibold" style="color: ${avesChartColors.sunText};">${escapeHtml(rec.ten_loai_nghi)}</span>`
+                    : `<span class="fw-semibold" style="color: ${avesChartColors.coralText};">${escapeHtml(rec.ten_loai_nghi)}</span>`;
 
                 return `
                     <tr class="${isRowOverThreshold ? 'row-exceed-threshold' : ''}">

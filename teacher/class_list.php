@@ -98,7 +98,7 @@ $danh_sach_lop = mysqli_fetch_all(mysqli_stmt_get_result($stmt_lop), MYSQLI_ASSO
 
                 <div class="col-md-4 text-md-end">
                     <button type="button" class="btn btn-navy-bright text-white shadow-none px-3" id="btnExportPDF" disabled>
-                        <i class="fa-solid fa-file-excel me-2"></i>Xuất Excel
+                        <i class="fa-solid fa-file-export"></i>
                     </button>
                     <button type="button" class="btn btn-outline-secondary shadow-none px-3 ms-2" id="btnPrint" disabled>
                         <i class="fa-solid fa-print"></i>

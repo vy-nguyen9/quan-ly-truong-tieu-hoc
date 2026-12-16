@@ -687,3 +687,193 @@
     font-size: 0.74rem;
     color: var(--text-muted);
 }
+
+/* ==========================================================================
+   NÚT ICON GỌN & ĐỊNH DẠNG IN KHỔ A4 NGANG CHUẨN HÀNH CHÍNH NHÀ NƯỚC
+   ========================================================================== */
+.btn-icon-action {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+
+.grade-print-preview-backdrop {
+    background-color: #E2E8F0;
+    padding: 20px 12px;
+    overflow-x: auto;
+}
+
+.a4-grade-landscape-sheet,
+.a4-grade-landscape-sheet * {
+    font-family: "Times New Roman", Times, serif !important;
+    color: #000000 !important;
+    box-sizing: border-box;
+}
+
+.a4-grade-landscape-sheet {
+    width: 297mm;
+    min-height: 210mm;
+    margin: 0 auto;
+    background: #FFFFFF;
+    padding: 10mm 12mm;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+    font-size: 12pt;
+    line-height: 1.35;
+}
+
+.grade-doc-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.grade-doc-header-left,
+.grade-doc-header-right {
+    text-align: center;
+    font-size: 11.5pt;
+    line-height: 1.35;
+}
+
+.grade-doc-header-left {
+    width: 44%;
+}
+
+.grade-doc-header-right {
+    width: 56%;
+}
+
+.grade-doc-line-sub {
+    display: inline-block;
+    border-bottom: 1px solid #000000;
+    padding-bottom: 2px;
+}
+
+.grade-doc-title {
+    text-align: center;
+    font-size: 13.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    margin: 8px 0 4px;
+}
+
+.grade-doc-meta {
+    text-align: center;
+    font-size: 11.5pt;
+    font-style: italic;
+    margin-bottom: 10px;
+}
+
+/* Bảng in tự co giãn vừa khổ A4 ngang & tự xuống dòng khi dài */
+.grade-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 10.5pt;
+}
+
+.grade-print-table.is-dense-cols {
+    font-size: 8.8pt;
+}
+
+.grade-print-table th,
+.grade-print-table td {
+    border: 1px solid #000000 !important;
+    padding: 4px 4px;
+    vertical-align: middle;
+    white-space: normal !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+    line-height: 1.28;
+}
+
+.grade-print-table th {
+    font-weight: 700;
+    text-align: center;
+    background-color: #F8FAFC !important;
+}
+
+.grade-print-table td.col-center {
+    text-align: center;
+}
+
+.grade-print-table td.col-left {
+    text-align: left;
+}
+
+.grade-print-table td.col-comment {
+    text-align: left;
+    white-space: pre-line !important;
+}
+
+.grade-doc-signatures {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 16px;
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+
+.grade-sign-box {
+    width: 45%;
+    text-align: center;
+    font-size: 11.5pt;
+}
+
+/* Vùng in thực tế ẩn trên màn hình thường, chỉ bung ra khi bấm In */
+#gradeDirectPrintMount {
+    display: none;
+}
+
+@media print {
+    @page {
+        size: A4 landscape;
+        margin: 10mm 12mm;
+    }
+
+    html, body {
+        background: #FFFFFF !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    body > *:not(#gradeDirectPrintMount) {
+        display: none !important;
+    }
+
+    #gradeDirectPrintMount {
+        display: block !important;
+        width: 100% !important;
+    }
+
+    #gradeDirectPrintMount .a4-grade-landscape-sheet {
+        width: 100% !important;
+        min-height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+    }
+
+    .grade-print-table thead {
+        display: table-header-group;
+    }
+
+    .grade-print-table tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .grade-print-table th {
+        background-color: #FFFFFF !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}

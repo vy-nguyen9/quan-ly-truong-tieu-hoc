@@ -9,6 +9,7 @@ if (!isset($_SESSION['user_id']) || !in_array(strtoupper($_SESSION['role']), ['G
 }
 
 $ma_gv     = $_SESSION['user_id'];
+$user_role = strtoupper($_SESSION['role']);
 $nam_hoc   = $_GET['nam_hoc'] ?? '2026-2027';
 $class_key = $_GET['class_key'] ?? '';
 $ma_mon    = $_GET['ma_mon'] ?? 'ALL';
@@ -24,18 +25,30 @@ $khoi = (int)$parts[0];
 $nhom = $parts[1];
 $stt  = (int)$parts[2];
 
-// 1. Kiểm tra giáo viên có phải GVCN của lớp này không
+// 1. Kiểm tra giáo viên có phải GVCN của lớp này không & lấy tên trường
 $is_cn = false;
-$sql_cn = "SELECT 1 FROM lop_hoc WHERE chu_nhiem = ? AND ma_nam = ? AND khoi = ? AND ma_nhom_lop = ? AND stt = ? LIMIT 1";
-$stmt_cn = mysqli_prepare($conn, $sql_cn);
-mysqli_stmt_bind_param($stmt_cn, "ssisi", $ma_gv, $nam_hoc, $khoi, $nhom, $stt);
-mysqli_stmt_execute($stmt_cn);
-if (mysqli_num_rows(mysqli_stmt_get_result($stmt_cn)) > 0) {
-    $is_cn = true;
+$ten_truong = '';
+$sql_lop = "
+    SELECT lh.chu_nhiem, t.ten_truong
+    FROM lop_hoc lh
+    LEFT JOIN truong t ON lh.ma_truong = t.ma_truong
+    WHERE lh.ma_nam = ? AND lh.khoi = ? AND lh.ma_nhom_lop = ? AND lh.stt = ?
+    LIMIT 1
+";
+$stmt_lop = mysqli_prepare($conn, $sql_lop);
+mysqli_stmt_bind_param($stmt_lop, "sisi", $nam_hoc, $khoi, $nhom, $stt);
+mysqli_stmt_execute($stmt_lop);
+if ($row_lop = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_lop))) {
+    $ten_truong = trim((string)($row_lop['ten_truong'] ?? ''));
+    if (($row_lop['chu_nhiem'] ?? '') === $ma_gv) {
+        $is_cn = true;
+    }
 }
 
+$can_view_hoc_ba = ($is_cn || $user_role === 'BGH');
+
 // 2. Lấy danh sách môn học theo phân quyền
-if ($is_cn) {
+if ($can_view_hoc_ba) {
     $sql_sub = "
         SELECT DISTINCT mh.ma_mon, mh.ten_mon
         FROM mon_hoc mh
@@ -74,9 +87,12 @@ if ($ma_mon !== 'ALL' && isset($subjectMap[$ma_mon])) {
     $targetSubjectCodes = [$ma_mon];
 }
 
-// 3. Lấy danh sách học sinh
+// 3. Lấy danh sách học sinh (kèm ngày sinh, giới tính cho báo cáo hành chính & Excel)
 $sql_hs = "
-    SELECT hsl.ma_hoc_sinh, CONCAT(nd.ho, ' ', nd.ten) AS ho_ten
+    SELECT hsl.ma_hoc_sinh,
+           CONCAT(nd.ho, ' ', nd.ten) AS ho_ten,
+           nd.ngay_sinh,
+           nd.gioi_tinh
     FROM hoc_sinh_lop hsl
     JOIN nguoi_dung nd ON hsl.ma_hoc_sinh = nd.ma_nguoi_dung
     WHERE hsl.ma_nam = ? AND hsl.khoi = ? AND hsl.ma_nhom_lop = ? AND hsl.stt = ?
@@ -87,8 +103,26 @@ mysqli_stmt_bind_param($stmt_hs, "sisi", $nam_hoc, $khoi, $nhom, $stt);
 mysqli_stmt_execute($stmt_hs);
 $students = mysqli_fetch_all(mysqli_stmt_get_result($stmt_hs), MYSQLI_ASSOC);
 
+// 3B. Lấy dữ liệu tổng hợp Học bạ cả năm (chỉ áp dụng cho GVCN / BGH)
+$hocBaMap = [];
+if ($can_view_hoc_ba && !empty($students)) {
+    $sql_hb = "
+        SELECT ma_hoc_sinh, ket_qua_ca_nam, danh_hieu, duoc_len_lop, da_chot
+        FROM hoc_ba
+        WHERE ma_nam = ? AND khoi = ? AND ma_nhom_lop = ? AND stt = ?
+    ";
+    $stmt_hb = mysqli_prepare($conn, $sql_hb);
+    mysqli_stmt_bind_param($stmt_hb, "sisi", $nam_hoc, $khoi, $nhom, $stt);
+    mysqli_stmt_execute($stmt_hb);
+    foreach (mysqli_fetch_all(mysqli_stmt_get_result($stmt_hb), MYSQLI_ASSOC) as $hb) {
+        $hocBaMap[$hb['ma_hoc_sinh']] = $hb;
+    }
+}
+
 $studentNames = [];
 $studentTermSummary = [];
+$reportStudents = [];
+
 foreach ($students as $st) {
     $id = $st['ma_hoc_sinh'];
     $studentNames[$id] = $st['ho_ten'];
@@ -99,6 +133,45 @@ foreach ($students as $st) {
         'count_h'     => 0,
         'count_c'     => 0,
         'mon_c'       => []
+    ];
+
+    $ngaySinhFormatted = '';
+    if (!empty($st['ngay_sinh']) && $st['ngay_sinh'] !== '0000-00-00') {
+        $ts = strtotime($st['ngay_sinh']);
+        if ($ts !== false) {
+            $ngaySinhFormatted = date('d/m/Y', $ts);
+        }
+    }
+
+    $gtRaw = trim((string)($st['gioi_tinh'] ?? ''));
+    $gtLower = mb_strtolower($gtRaw, 'UTF-8');
+    if (in_array($gtLower, ['nam', 'm', 'male', '1'], true)) {
+        $gioiTinhFormatted = 'Nam';
+    } elseif (in_array($gtLower, ['nữ', 'nu', 'f', 'female', '0'], true)) {
+        $gioiTinhFormatted = 'Nữ';
+    } else {
+        $gioiTinhFormatted = $gtRaw;
+    }
+
+    $kqGiaoDuc = '';
+    $danhHieu = '';
+    $duocLenLop = false;
+    if ($can_view_hoc_ba && isset($hocBaMap[$id])) {
+        $kqGiaoDuc = trim((string)($hocBaMap[$id]['ket_qua_ca_nam'] ?? ''));
+        $danhHieu  = trim((string)($hocBaMap[$id]['danh_hieu'] ?? ''));
+        if ($hocBaMap[$id]['duoc_len_lop'] !== null && (int)$hocBaMap[$id]['duoc_len_lop'] === 1) {
+            $duocLenLop = true;
+        }
+    }
+
+    $reportStudents[] = [
+        'ma_hoc_sinh'      => $id,
+        'ho_ten'           => $st['ho_ten'],
+        'ngay_sinh'        => $ngaySinhFormatted,
+        'gioi_tinh'        => $gioiTinhFormatted,
+        'ket_qua_giao_duc' => $kqGiaoDuc,
+        'danh_hieu'        => $danhHieu,
+        'duoc_len_lop'     => $duocLenLop
     ];
 }
 
@@ -174,75 +247,41 @@ if (!empty($targetSubjectCodes) && !empty($studentNames)) {
     }
 }
 
-// 4B. Lấy thêm dữ liệu Phẩm chất & Năng lực để tổng hợp tiến bộ toàn diện mọi mặt
-$holisticUp   = []; // [$hs][] = 'Phẩm chất: ...'
-$holisticDown = []; // [$hs][] = 'Năng lực: ...'
+// 4B. Lấy thêm dữ liệu Phẩm chất & Năng lực (danh_gia_pcnl)
+$holisticUp   = [];
+$holisticDown = [];
 $traitRankMap = ['C' => 1, 'Đ' => 2, 'D' => 2, 'T' => 3];
 
 if (!empty($studentNames)) {
     $inStudents = "'" . implode("','", array_map(fn($s) => mysqli_real_escape_string($conn, $s), array_keys($studentNames))) . "'";
 
-    // Kiểm tra bảng danh_gia_pham_chat
-    $chkPC = mysqli_query($conn, "SHOW TABLES LIKE 'danh_gia_pham_chat'");
-    if ($chkPC && mysqli_num_rows($chkPC) > 0) {
-        $sql_pc = "
-            SELECT dgpc.ma_hoc_sinh, dgpc.ma_pham_chat, COALESCE(pc.ten_pham_chat, dgpc.ma_pham_chat) AS ten_pc, dgpc.hoc_ky, dgpc.muc_dat
-            FROM danh_gia_pham_chat dgpc
-            LEFT JOIN pham_chat pc ON dgpc.ma_pham_chat = pc.ma_pham_chat
-            WHERE dgpc.ma_nam = ? AND dgpc.ma_hoc_sinh IN ($inStudents)
+    $chkPCNL = mysqli_query($conn, "SHOW TABLES LIKE 'danh_gia_pcnl'");
+    if ($chkPCNL && mysqli_num_rows($chkPCNL) > 0) {
+        $sql_pcnl = "
+            SELECT dg.ma_hoc_sinh, dg.ma_pcnl, COALESCE(pcnl.ten_pcnl, dg.ma_pcnl) AS ten_pcnl, dg.hoc_ky, dg.muc_dat_cuoi_ky
+            FROM danh_gia_pcnl dg
+            LEFT JOIN pham_chat_nang_luc pcnl ON dg.ma_pcnl = pcnl.ma_pcnl
+            WHERE dg.ma_nam = ? AND dg.ma_hoc_sinh IN ($inStudents)
         ";
-        $stmt_pc = @mysqli_prepare($conn, $sql_pc);
-        if ($stmt_pc) {
-            mysqli_stmt_bind_param($stmt_pc, "s", $nam_hoc);
-            mysqli_stmt_execute($stmt_pc);
-            $pcMap = [];
-            foreach (mysqli_fetch_all(mysqli_stmt_get_result($stmt_pc), MYSQLI_ASSOC) as $row) {
+        $stmt_pcnl = @mysqli_prepare($conn, $sql_pcnl);
+        if ($stmt_pcnl) {
+            mysqli_stmt_bind_param($stmt_pcnl, "s", $nam_hoc);
+            mysqli_stmt_execute($stmt_pcnl);
+            $pcnlMap = [];
+            foreach (mysqli_fetch_all(mysqli_stmt_get_result($stmt_pcnl), MYSQLI_ASSOC) as $row) {
                 $hk = strtoupper(trim($row['hoc_ky']));
-                $pcMap[$row['ma_hoc_sinh']][$row['ma_pham_chat']]['name'] = $row['ten_pc'];
-                $pcMap[$row['ma_hoc_sinh']][$row['ma_pham_chat']][$hk] = mb_strtoupper(trim((string)$row['muc_dat']), 'UTF-8');
+                $pcnlMap[$row['ma_hoc_sinh']][$row['ma_pcnl']]['name'] = $row['ten_pcnl'];
+                $pcnlMap[$row['ma_hoc_sinh']][$row['ma_pcnl']][$hk] = mb_strtoupper(trim((string)($row['muc_dat_cuoi_ky'] ?? '')), 'UTF-8');
             }
-            foreach ($pcMap as $hs => $items) {
-                foreach ($items as $item) {
+            foreach ($pcnlMap as $hs => $items) {
+                foreach ($items as $code => $item) {
                     if (isset($item['HK1'], $item['HK2'])) {
                         $r1 = $traitRankMap[$item['HK1']] ?? 0;
                         $r2 = $traitRankMap[$item['HK2']] ?? 0;
                         if ($r1 > 0 && $r2 > 0) {
-                            if ($r2 > $r1) $holisticUp[$hs][] = "PC: {$item['name']} ({$item['HK1']}→{$item['HK2']})";
-                            elseif ($r2 < $r1) $holisticDown[$hs][] = "PC: {$item['name']} ({$item['HK1']}→{$item['HK2']})";
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Kiểm tra bảng danh_gia_nang_luc
-    $chkNL = mysqli_query($conn, "SHOW TABLES LIKE 'danh_gia_nang_luc'");
-    if ($chkNL && mysqli_num_rows($chkNL) > 0) {
-        $sql_nl = "
-            SELECT dgnl.ma_hoc_sinh, dgnl.ma_nang_luc, COALESCE(nl.ten_nang_luc, dgnl.ma_nang_luc) AS ten_nl, dgnl.hoc_ky, dgnl.muc_dat
-            FROM danh_gia_nang_luc dgnl
-            LEFT JOIN nang_luc nl ON dgnl.ma_nang_luc = nl.ma_nang_luc
-            WHERE dgnl.ma_nam = ? AND dgnl.ma_hoc_sinh IN ($inStudents)
-        ";
-        $stmt_nl = @mysqli_prepare($conn, $sql_nl);
-        if ($stmt_nl) {
-            mysqli_stmt_bind_param($stmt_nl, "s", $nam_hoc);
-            mysqli_stmt_execute($stmt_nl);
-            $nlMap = [];
-            foreach (mysqli_fetch_all(mysqli_stmt_get_result($stmt_nl), MYSQLI_ASSOC) as $row) {
-                $hk = strtoupper(trim($row['hoc_ky']));
-                $nlMap[$row['ma_hoc_sinh']][$row['ma_nang_luc']]['name'] = $row['ten_nl'];
-                $nlMap[$row['ma_hoc_sinh']][$row['ma_nang_luc']][$hk] = mb_strtoupper(trim((string)$row['muc_dat']), 'UTF-8');
-            }
-            foreach ($nlMap as $hs => $items) {
-                foreach ($items as $item) {
-                    if (isset($item['HK1'], $item['HK2'])) {
-                        $r1 = $traitRankMap[$item['HK1']] ?? 0;
-                        $r2 = $traitRankMap[$item['HK2']] ?? 0;
-                        if ($r1 > 0 && $r2 > 0) {
-                            if ($r2 > $r1) $holisticUp[$hs][] = "NL: {$item['name']} ({$item['HK1']}→{$item['HK2']})";
-                            elseif ($r2 < $r1) $holisticDown[$hs][] = "NL: {$item['name']} ({$item['HK1']}→{$item['HK2']})";
+                            $prefix = str_starts_with(strtoupper($code), 'PC') ? 'PC' : 'NL';
+                            if ($r2 > $r1) $holisticUp[$hs][] = "{$prefix}: {$item['name']} ({$item['HK1']}→{$item['HK2']})";
+                            elseif ($r2 < $r1) $holisticDown[$hs][] = "{$prefix}: {$item['name']} ({$item['HK1']}→{$item['HK2']})";
                         }
                     }
                 }
@@ -326,7 +365,6 @@ foreach ($students as $st) {
         }
     }
 
-    // Tổng hợp mọi mặt (Môn học + Phẩm chất + Năng lực)
     $allUp   = array_merge($upDetails, $holisticUp[$hs] ?? []);
     $allDown = array_merge($downDetails, $holisticDown[$hs] ?? []);
 
@@ -350,9 +388,9 @@ foreach ($students as $st) {
 usort($holisticImprovedStudents, fn($a, $b) => $b['up_count'] <=> $a['up_count']);
 usort($holisticDeclinedStudents, fn($a, $b) => $b['down_count'] <=> $a['down_count']);
 
-// 6. Chuyên cần (Chỉ dành cho GVCN)
+// 6. Chuyên cần (Chỉ dành cho GVCN / BGH)
 $attendanceData = null;
-if ($is_cn) {
+if ($can_view_hoc_ba) {
     $monthlyAbsence = array_fill(1, 12, 0);
     $studentAbsence = [];
     foreach ($students as $st) {
@@ -414,8 +452,11 @@ if ($is_cn) {
 echo json_encode([
     'status'              => 'success',
     'is_cn'               => $is_cn,
+    'can_view_hoc_ba'     => $can_view_hoc_ba,
+    'ten_truong'          => $ten_truong,
     'subjects'            => $allowed_subjects,
     'total_students'      => count($students),
+    'report_students'     => $reportStudents,
     'pass_fail'           => ['pass' => $totalPass, 'fail' => $totalFail],
     'count_t'             => $countT,
     'count_c'             => $countC,

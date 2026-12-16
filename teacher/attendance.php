@@ -54,10 +54,10 @@ $thoi_khoa_bieu_gv = mysqli_fetch_all(mysqli_stmt_get_result($stmt_tkb), MYSQLI_
         <div class="d-flex gap-2">
             <input type="file" id="importExcel" accept=".xlsx, .xls" class="d-none">
             <button class="btn btn-sm btn-outline-secondary fw-bold bg-white shadow-sm px-3" onclick="document.getElementById('importExcel').click()">
-                <i class="fa-solid fa-file-import me-1"></i> Nhập dữ liệu
+                <i class="fa-solid fa-file-import"></i>
             </button>
             <button class="btn btn-sm btn-outline-secondary fw-bold bg-white shadow-sm px-3" id="btnExportExcel" disabled>
-                <i class="fa-solid fa-file-export me-1"></i> Xuất dữ liệu
+                <i class="fa-solid fa-file-export"></i> 
             </button>
         </div>
     </div>

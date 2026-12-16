@@ -1498,4 +1498,259 @@ document.addEventListener("DOMContentLoaded", function () {
                 });
         });
     }
+
+    // =========================================================================
+    // CHỨC NĂNG XEM TRƯỚC & IN SỔ ĐÁNH GIÁ KHỔ A4 NGANG CHUẨN HÀNH CHÍNH
+    // =========================================================================
+    const btnPrintGrade = document.getElementById('btnPrintGrade');
+
+    function ensureGradePrintDom() {
+        if (!document.getElementById('gradeDirectPrintMount')) {
+            const mount = document.createElement('div');
+            mount.id = 'gradeDirectPrintMount';
+            document.body.appendChild(mount);
+        }
+
+        if (!document.getElementById('gradePrintPreviewModal')) {
+            const modalWrap = document.createElement('div');
+            modalWrap.innerHTML = `
+                <div class="modal fade" id="gradePrintPreviewModal" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                        <div class="modal-content rounded-4 border-0 shadow">
+                            <div class="modal-header bg-light border-bottom">
+                                <h6 class="modal-title fw-bold text-navy-dark mb-0">
+                                    Xem trước bản in (Khổ A4 ngang - Chuẩn hành chính)
+                                </h6>
+                                <div class="d-flex align-items-center gap-2">
+                                    <button type="button" class="btn btn-navy-bright btn-icon-action" id="btnConfirmGradePrint" title="In / Lưu PDF" aria-label="In / Lưu PDF">
+                                        <i class="fa-solid fa-print"></i>
+                                    </button>
+                                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                                </div>
+                            </div>
+                            <div class="modal-body p-0 grade-print-preview-backdrop">
+                                <div id="gradePrintPreviewContent"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modalWrap.firstElementChild);
+
+            document.getElementById('btnConfirmGradePrint')?.addEventListener('click', () => {
+                window.print();
+            });
+        }
+    }
+
+    function buildGradePrintSheetHtml() {
+        const dot = selectDotNhap.value;
+        const hk = document.querySelector('input[name="btnHocKy"]:checked')?.value || 'HK1';
+        const romanHk = (hk === 'HK1') ? 'I' : 'II';
+        const tenTruong = (currentSchoolName || 'TRƯỜNG TIỂU HỌC').trim().toUpperCase();
+        const tenLop = selectLop.options[selectLop.selectedIndex]?.text.trim() || '';
+        const namHoc = document.getElementById('namHocCurrent')?.value || '';
+        const dotText = selectDotNhap.options[selectDotNhap.selectedIndex]?.text.replace(/--/g, '').trim() || 'Tất cả';
+
+        let docTitle = 'BẢNG TỔNG HỢP ĐÁNH GIÁ MÔN HỌC VÀ HOẠT ĐỘNG GIÁO DỤC';
+        let metaLine = `Năm học: ${escapeHtml(namHoc)} &nbsp;|&nbsp; ${escapeHtml(tenLop)} &nbsp;|&nbsp; Học kỳ ${romanHk} &nbsp;|&nbsp; Đợt: ${escapeHtml(dotText)}`;
+        let roleLeftTitle = 'GIÁO VIÊN BỘ MÔN';
+
+        if (pageType === 'subject') {
+            const monLabel = document.querySelector('.custom-tabs .nav-link.active')?.innerText.trim() || currentMonName;
+            metaLine += ` &nbsp;|&nbsp; Môn: <strong>${escapeHtml(monLabel)}</strong>`;
+        } else if (pageType === 'quality') {
+            docTitle = 'BẢNG TỔNG HỢP ĐÁNH GIÁ PHẨM CHẤT CHỦ YẾU CỦA HỌC SINH';
+            roleLeftTitle = 'GIÁO VIÊN CHỦ NHIỆM';
+        } else if (pageType === 'ability') {
+            docTitle = 'BẢNG TỔNG HỢP ĐÁNH GIÁ NĂNG LỰC CỐT LÕI CỦA HỌC SINH';
+            roleLeftTitle = 'GIÁO VIÊN CHỦ NHIỆM';
+        }
+
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        let colgroupHtml = '';
+        let theadHtml = '';
+        let tbodyHtml = '';
+        let isDenseTable = false;
+
+        if (pageType === 'subject') {
+            const hasDiem = canNhapDiem();
+            const showGk = (dot === 'all' || dot === 'giua_ky');
+            const showCk = (dot === 'all' || dot === 'cuoi_ky');
+
+            // Cân chỉnh tỷ lệ phần trăm vừa khít chiều ngang A4 (100%)
+            let cols = ['4%', '18%'];
+            if (showGk && showCk) {
+                if (hasDiem) cols.push('7%', '28%', '7%', '7%', '29%');
+                else cols.push('8%', '31%', '8%', '31%');
+            } else if (showGk) {
+                cols.push('12%', '66%');
+            } else if (showCk) {
+                if (hasDiem) cols.push('11%', '11%', '56%');
+                else cols.push('13%', '65%');
+            }
+            colgroupHtml = `<colgroup>${cols.map(w => `<col style="width: ${w};">`).join('')}</colgroup>`;
+
+            theadHtml = `
+                <tr>
+                    <th rowspan="2">STT</th>
+                    <th rowspan="2">Họ và tên</th>
+                    ${showGk ? `<th colspan="2">Giữa học kỳ ${romanHk}</th>` : ''}
+                    ${showCk ? `<th colspan="${hasDiem ? 3 : 2}">Cuối học kỳ ${romanHk}</th>` : ''}
+                </tr>
+                <tr>
+                    ${showGk ? '<th>Mức đạt</th><th>Nhận xét giữa kỳ</th>' : ''}
+                    ${showCk ? `<th>Mức đạt</th>${hasDiem ? '<th>Điểm KTĐK</th>' : ''}<th>Nhận xét cuối kỳ</th>` : ''}
+                </tr>
+            `;
+
+            tbodyHtml = rows.map((tr, idx) => {
+                const hs = dsHocSinh[idx];
+                if (!hs) return '';
+                const mdGk = tr.querySelector('[data-field="muc_dat_gk"]')?.value.trim() || '';
+                const nxGk = tr.querySelector('[data-field="nx_gk"]')?.value.trim() || '';
+                const mdCk = tr.querySelector('[data-field="muc_dat_ck"]')?.value.trim() || '';
+                const diemCk = tr.querySelector('[data-field="diem_ck"]')?.value.trim() || '';
+                const nxCk = tr.querySelector('[data-field="nx_ck"]')?.value.trim() || '';
+
+                return `
+                    <tr>
+                        <td class="col-center">${idx + 1}</td>
+                        <td class="col-left">${escapeHtml(hs.ho + ' ' + hs.ten)}</td>
+                        ${showGk ? `<td class="col-center"><strong>${escapeHtml(mdGk)}</strong></td><td class="col-comment">${escapeHtml(nxGk)}</td>` : ''}
+                        ${showCk ? `<td class="col-center"><strong>${escapeHtml(mdCk)}</strong></td>${hasDiem ? `<td class="col-center"><strong>${escapeHtml(diemCk)}</strong></td>` : ''}<td class="col-comment">${escapeHtml(nxCk)}</td>` : ''}
+                    </tr>
+                `;
+            }).join('');
+        } else {
+            const criteria = getCriteriaList();
+            const showGk = (dot === 'all' || dot === 'giua_ky');
+            const showCk = (dot === 'all' || dot === 'cuoi_ky');
+            const stageCount = (showGk ? 1 : 0) + (showCk ? 1 : 0);
+            const totalDataCols = stageCount * (criteria.length + 1);
+            isDenseTable = (totalDataCols >= 12);
+
+            const sttW = 3.5;
+            const nameW = isDenseTable ? 13.5 : 16.5;
+            const remainW = 100 - sttW - nameW;
+            const perStageW = remainW / stageCount;
+            const nxW = isDenseTable ? (perStageW * 0.42) : (perStageW * 0.46);
+            const critW = (perStageW - nxW) / criteria.length;
+
+            let cols = [`${sttW}%`, `${nameW}%`];
+            for (let s = 0; s < stageCount; s++) {
+                criteria.forEach(() => cols.push(`${critW.toFixed(2)}%`));
+                cols.push(`${nxW.toFixed(2)}%`);
+            }
+            colgroupHtml = `<colgroup>${cols.map(w => `<col style="width: ${w};">`).join('')}</colgroup>`;
+
+            const critHeaders = criteria.map(c => `<th>${escapeHtml(c.ten_pcnl)}</th>`).join('');
+            theadHtml = `
+                <tr>
+                    <th rowspan="2">STT</th>
+                    <th rowspan="2">Họ và tên</th>
+                    ${showGk ? `<th colspan="${criteria.length + 1}">Giữa học kỳ ${romanHk}</th>` : ''}
+                    ${showCk ? `<th colspan="${criteria.length + 1}">Cuối học kỳ ${romanHk}</th>` : ''}
+                </tr>
+                <tr>
+                    ${showGk ? `${critHeaders}<th>Nhận xét giữa kỳ</th>` : ''}
+                    ${showCk ? `${critHeaders}<th>Nhận xét cuối kỳ</th>` : ''}
+                </tr>
+            `;
+
+            tbodyHtml = rows.map((tr, idx) => {
+                const hs = dsHocSinh[idx];
+                if (!hs) return '';
+
+                const buildStageCells = (prefix) => {
+                    let cells = '';
+                    const bulletLines = [];
+                    criteria.forEach(c => {
+                        const mdVal = tr.querySelector(`[data-field="${prefix}_${c.ma_pcnl}"]`)?.value.trim() || '';
+                        const nxVal = tr.querySelector(`[data-field="nx_${prefix}_${c.ma_pcnl}"]`)?.value.trim() || '';
+                        cells += `<td class="col-center"><strong>${escapeHtml(mdVal)}</strong></td>`;
+                        if (nxVal) bulletLines.push(`- ${nxVal}`);
+                    });
+                    cells += `<td class="col-comment">${escapeHtml(bulletLines.join('\n'))}</td>`;
+                    return cells;
+                };
+
+                return `
+                    <tr>
+                        <td class="col-center">${idx + 1}</td>
+                        <td class="col-left">${escapeHtml(hs.ho + ' ' + hs.ten)}</td>
+                        ${showGk ? buildStageCells('gk') : ''}
+                        ${showCk ? buildStageCells('ck') : ''}
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        return `
+            <div class="a4-grade-landscape-sheet">
+                <div class="grade-doc-header">
+                    <div class="grade-doc-header-left">
+                        <div>..................................................</div>
+                        <div class="fw-bold grade-doc-line-sub">${escapeHtml(tenTruong)}</div>
+                    </div>
+                    <div class="grade-doc-header-right">
+                        <div class="fw-bold">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+                        <div class="fw-bold grade-doc-line-sub">Độc lập - Tự do - Hạnh phúc</div>
+                    </div>
+                </div>
+
+                <div class="grade-doc-title">${docTitle}</div>
+                <div class="grade-doc-meta">${metaLine}</div>
+
+                <table class="grade-print-table ${isDenseTable ? 'is-dense-cols' : ''}">
+                    ${colgroupHtml}
+                    <thead>${theadHtml}</thead>
+                    <tbody>${tbodyHtml}</tbody>
+                </table>
+
+                <div class="grade-doc-signatures">
+                    <div class="grade-sign-box">
+                        <div style="height: 18px;"></div>
+                        <div class="fw-bold">${roleLeftTitle}</div>
+                        <div class="fst-italic">(Ký và ghi rõ họ tên)</div>
+                    </div>
+                    <div class="grade-sign-box">
+                        <div class="fst-italic">................, ngày ...... tháng ...... năm 20....</div>
+                        <div class="fw-bold">HIỆU TRƯỞNG</div>
+                        <div class="fst-italic">(Ký và đóng dấu)</div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    if (btnPrintGrade) {
+        btnPrintGrade.addEventListener('click', function () {
+            hideAlert();
+            if (!currentLop || dsHocSinh.length === 0) {
+                showAlert('warning', 'Chưa có danh sách học sinh để in!');
+                return;
+            }
+            if (pageType === 'subject' && !currentMon) {
+                showAlert('warning', 'Vui lòng chọn môn học trước khi in!');
+                return;
+            }
+
+            ensureGradePrintDom();
+            const sheetHtml = buildGradePrintSheetHtml();
+
+            const previewEl = document.getElementById('gradePrintPreviewContent');
+            const directMountEl = document.getElementById('gradeDirectPrintMount');
+            if (previewEl) previewEl.innerHTML = sheetHtml;
+            if (directMountEl) directMountEl.innerHTML = sheetHtml;
+
+            const modalEl = document.getElementById('gradePrintPreviewModal');
+            if (modalEl && typeof bootstrap !== 'undefined') {
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            } else {
+                window.print();
+            }
+        });
+    }
 });
+

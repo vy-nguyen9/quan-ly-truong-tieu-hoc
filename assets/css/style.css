@@ -2,102 +2,128 @@
 
 :root,
 [data-bs-theme="light"] {
-    /* Typography System */
+    /* ==================== TYPOGRAPHY SYSTEM ==================== */
     --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-heading: 'Plus Jakarta Sans', 'Be Vietnam Pro', sans-serif;
 
-    /* Brand Color Palette */
-    --primary: #1D356D;
-    --secondary: #52366F;
-    --accent: #86396E;
-    --highlight: #C23E73;
+    /* ==================== 1. NHÓM MÀU CHỦ ĐẠO - XANH DƯƠNG HI VỌNG ==================== */
+    --blue-sky-deep: #0277BD;
+    --blue-sky-primary: #039BE5;
+    --blue-sky-bright: #29B6F6;
+    --blue-sky-soft: #E1F5FE;
+    --blue-sky-tint: #F0F9FF;
+
+    /* ==================== 2. NHÓM MÀU ĐIỂM NHẤN - VÀNG NẮNG ẤM ==================== */
+    --sun-gold: #FFCA28;
+    --sun-amber: #FBC02D;
+    --sun-warm-light: #FFF8E1;
+    --sun-badge-text: #8D6E00;
+
+    /* ==================== 3. NHÓM MÀU THIÊN NHIÊN - XANH LÁ CỎ NON ==================== */
+    --meadow-deep: #2E7D32;
+    --meadow-grass: #66BB6A;
+    --meadow-lime: #C0CA33;
+    --meadow-soft: #E8F5E9;
+
+    /* ==================== 4. NHÓM MÀU NỀN & BỀ MẶT ==================== */
+    --surface-white: #FFFFFF;
+    --bg-cream-soft: #F6F9FC;
+    --bg-warm-tint: #FAF8F2;
+    --table-header-soft-bg: #F1F5F9;
+    --border-soft: #E2E8F0;
+
+    /* ==================== 5. NHÓM MÀU CHỮ & BIỂU TƯỢNG ==================== */
+    --text-on-blue: #FFFFFF;
+    --text-on-gold: #1E293B;
+
+    /* ==================== BRAND & LEGACY ALIASES (ĐỒNG BỘ TOÀN WEB) ==================== */
+    --primary: #0277BD;
+    --secondary: #039BE5;
+    --accent: #0288D1;
+    --highlight: #FBC02D;
 
     --brand-gradient: linear-gradient(
-        110deg,
-        #1D356D,
-        #52366F,
-        #86396E,
-        #C23E73
+        125deg,
+        #0277BD 0%,
+        #039BE5 55%,
+        #29B6F6 100%
     );
     --brand-gradient-hover: linear-gradient(
-        110deg,
-        #162A57,
-        #442C5E,
-        #732F5E,
-        #AA3262
+        125deg,
+        #015F99 0%,
+        #0284C7 55%,
+        #039BE5 100%
     );
     --brand-gradient-soft: linear-gradient(
-        110deg,
-        rgba(29, 53, 109, 0.10),
-        rgba(82, 54, 111, 0.10),
-        rgba(134, 57, 110, 0.10),
-        rgba(194, 62, 115, 0.10)
+        125deg,
+        rgba(2, 119, 189, 0.09),
+        rgba(3, 155, 229, 0.09),
+        rgba(41, 182, 246, 0.12)
     );
 
-    /* Legacy Aliases (Mapped to Brand Palette) */
-    --navy-dark: #1D356D;
-    --navy-deep: #152854;
-    --navy-medium: #52366F;
-    --navy-bright: #86396E;
+    --navy-dark: #0277BD;
+    --navy-deep: #01579B;
+    --navy-medium: #039BE5;
+    --navy-bright: #0288D1;
 
     /* Light Mode Surfaces */
-    --bg-light: #F3F6FB;
-    --bg-page: #F3F6FB;
+    --bg-light: #F6F9FC;
+    --bg-page: #F6F9FC;
     --bg-surface: #FFFFFF;
-    --bg-surface-alt: #F7F9FD;
-    --bg-surface-hover: #EDF2F9;
+    --bg-surface-alt: #F8FBFE;
+    --bg-surface-hover: #F0F9FF;
     --bg-header: #FFFFFF;
-    --bg-sidebar: #172B59;
-    --bg-sidebar-hover: rgba(255, 255, 255, 0.09);
-    --bg-sidebar-footer: rgba(8, 20, 48, 0.48);
+    --bg-sidebar: linear-gradient(180deg, #0277BD 0%, #039BE5 52%, #29B6F6 100%);
+    --bg-sidebar-hover: rgba(255, 255, 255, 0.15);
+    --bg-sidebar-footer: rgba(1, 73, 124, 0.28);
 
     /* Light Mode Text */
-    --text-color: #16213B;
-    --text-primary: #16213B;
-    --text-secondary: #58657E;
-    --text-muted: #6C7A93;
-    --text-heading: #1D356D;
-    --text-accent: #86396E;
-    --sidebar-text: #E2E9F7;
-    --sidebar-text-muted: #AEBEDC;
+    --text-color: #1E293B;
+    --text-primary: #1E293B;
+    --text-secondary: #475569;
+    --text-muted: #64748B;
+    --text-heading: #0F2942;
+    --text-accent: #0277BD;
+    --sidebar-text: #FFFFFF;
+    --sidebar-text-muted: rgba(255, 255, 255, 0.85);
 
     /* Light Mode Borders & Shadows */
-    --border-color: #DCE3F0;
-    --border-strong: #C3CFE3;
-    --sidebar-border: rgba(255, 255, 255, 0.13);
-    --card-shadow: 0 2px 10px rgba(22, 33, 59, 0.05);
-    --dropdown-shadow: 0 12px 30px rgba(22, 33, 59, 0.12);
+    --border-color: #E2E8F0;
+    --border-strong: #CBD5E1;
+    --sidebar-border: rgba(255, 255, 255, 0.22);
+    --card-shadow: 0 3px 12px rgba(2, 119, 189, 0.06);
+    --dropdown-shadow: 0 12px 28px rgba(15, 41, 66, 0.12);
 
     /* Light Mode Inputs */
     --input-bg: #FFFFFF;
-    --input-readonly-bg: #F0F4FA;
-    --input-border: #C7D3E6;
-    --input-focus-border: #1D356D;
-    --input-focus-ring: rgba(29, 53, 109, 0.16);
-    --input-placeholder: #8895AD;
+    --input-readonly-bg: #F1F5F9;
+    --input-border: #CBD5E1;
+    --input-focus-border: #039BE5;
+    --input-focus-ring: rgba(3, 155, 229, 0.20);
+    --input-placeholder: #94A3B8;
 
     /* Light Mode Tables & Interactive */
-    --table-header-bg: #1D356D;
-    --table-header-border: #2C4888;
-    --table-row-hover: rgba(82, 54, 111, 0.045);
-    --unread-bg: rgba(82, 54, 111, 0.06);
-    --unread-border: #C23E73;
-    --scrollbar-thumb: rgba(29, 53, 109, 0.25);
-    --scrollbar-thumb-hover: rgba(134, 57, 110, 0.55);
+    --table-header-bg: #0277BD;
+    --table-header-border: #0288D1;
+    --table-row-hover: #F0F9FF;
+    --unread-bg: rgba(3, 155, 229, 0.07);
+    --unread-border: #039BE5;
+    --scrollbar-thumb: rgba(2, 119, 189, 0.24);
+    --scrollbar-thumb-hover: rgba(3, 155, 229, 0.55);
 
-    /* Light Mode Semantic Status */
-    --status-success: #15803D;
-    --status-success-bg: #DCFCE7;
-    --status-success-border: #86EFAC;
-    --status-warning: #B45309;
-    --status-warning-bg: #FEF3C7;
-    --status-warning-border: #FCD34D;
-    --status-danger: #B91C1C;
-    --status-danger-bg: #FEE2E2;
-    --status-danger-border: #FCA5A5;
-    --status-info: #0369A1;
-    --status-info-bg: #E0F2FE;
-    --status-info-border: #7DD3FC;
+    /* Light Mode Semantic Status (Xanh lá cỏ non - Vàng nắng - Xanh trời - Đỏ dịu) */
+    --status-success: #2E7D32;
+    --status-success-bg: #E8F5E9;
+    --status-success-border: #A5D6A7;
+    --status-warning: #8D6E00;
+    --status-warning-bg: #FFF8E1;
+    --status-warning-border: #FFE082;
+    --status-danger: #C62828;
+    --status-danger-bg: #FFEBEE;
+    --status-danger-border: #EF9A9A;
+    --status-info: #0277BD;
+    --status-info-bg: #E1F5FE;
+    --status-info-border: #81D4FA;
 
     /* Bootstrap 5.3 Variable Overrides (Light) */
     --bs-font-sans-serif: var(--font-sans);
@@ -111,7 +137,7 @@
     --bs-secondary-color: var(--text-secondary);
     --bs-emphasis-color: var(--text-primary);
     --bs-link-color: var(--primary);
-    --bs-link-hover-color: var(--accent);
+    --bs-link-hover-color: var(--secondary);
     --bs-dropdown-bg: var(--bg-surface);
     --bs-dropdown-border-color: var(--border-color);
     --bs-dropdown-link-color: var(--text-primary);
@@ -120,65 +146,104 @@
 }
 
 /* ---------------------------------------------------
-   DARK MODE - REFINED NAVY & SLATE PALETTE
+   DARK MODE - CHỦ ĐỀ: BẦU TRỜI SAO HI VỌNG
 --------------------------------------------------- */
 [data-bs-theme="dark"] {
-    --navy-dark: #EEF2FA;
-    --navy-deep: #1D2D56;
-    --navy-medium: #6B4C93;
-    --navy-bright: #E26A99;
+    /* Dark Mode Custom Tokens */
+    --dark-bg-base: #0B1526;
+    --dark-surface: #122038;
+    --dark-surface-elevated: #1A2E4C;
+    --dark-sidebar-grad: linear-gradient(180deg, #082F49 0%, #0C4A6E 100%);
+    --dark-sky-primary: #38BDF8;
+    --dark-moon-gold: #FACC15;
+    --dark-meadow-glow: #4ADE80;
+    --dark-border: #1E3A5F;
+    --dark-text-primary: #F1F5F9;
+    --dark-text-secondary: #94A3B8;
 
-    --bg-light: #0B1120;
-    --bg-page: #0B1120;
-    --bg-surface: #151F36;
-    --bg-surface-alt: #1C2947;
-    --bg-surface-hover: #233358;
-    --bg-header: #121A2F;
-    --bg-sidebar: #101A38;
-    --bg-sidebar-hover: rgba(255, 255, 255, 0.08);
-    --bg-sidebar-footer: rgba(29, 53, 109, 0.35);
+    --blue-sky-deep: #0284C7;
+    --blue-sky-primary: #38BDF8;
+    --blue-sky-bright: #7DD3FC;
+    --blue-sky-soft: rgba(56, 189, 248, 0.15);
+    --blue-sky-tint: rgba(56, 189, 248, 0.08);
 
-    --text-color: #E8EEF8;
-    --text-primary: #E8EEF8;
-    --text-secondary: #9FB1CE;
-    --text-muted: #8CA0C2;
-    --text-heading: #F1F5FB;
-    --text-accent: #E26A99;
-    --sidebar-text: #CBD6EC;
-    --sidebar-text-muted: #93A5C8;
+    --sun-gold: #FACC15;
+    --sun-amber: #EAB308;
+    --sun-warm-light: rgba(250, 204, 21, 0.15);
+    --sun-badge-text: #FDE047;
 
-    --border-color: #253455;
-    --border-strong: #33466E;
-    --sidebar-border: rgba(255, 255, 255, 0.10);
-    --card-shadow: 0 4px 16px rgba(4, 8, 18, 0.35);
-    --dropdown-shadow: 0 14px 34px rgba(3, 6, 15, 0.6);
+    --meadow-deep: #4ADE80;
+    --meadow-grass: #4ADE80;
+    --meadow-lime: #A3E635;
+    --meadow-soft: rgba(74, 222, 128, 0.15);
 
-    --input-bg: #0F172A;
-    --input-readonly-bg: #111B33;
-    --input-border: #2D3E63;
-    --input-focus-border: #C23E73;
-    --input-focus-ring: rgba(194, 62, 115, 0.28);
-    --input-placeholder: #6B7E9F;
+    --primary: #38BDF8;
+    --secondary: #0EA5E9;
+    --accent: #38BDF8;
+    --highlight: #FACC15;
 
-    --table-header-bg: #1B2D59;
-    --table-header-border: #2A3F73;
-    --table-row-hover: rgba(194, 62, 115, 0.08);
-    --unread-bg: rgba(134, 57, 110, 0.16);
-    --unread-border: #C23E73;
-    --scrollbar-thumb: rgba(159, 177, 206, 0.25);
-    --scrollbar-thumb-hover: rgba(194, 62, 115, 0.6);
+    --brand-gradient: linear-gradient(125deg, #0284C7 0%, #0EA5E9 100%);
+    --brand-gradient-hover: linear-gradient(125deg, #0369A1 0%, #0284C7 100%);
+    --brand-gradient-soft: linear-gradient(125deg, rgba(56, 189, 248, 0.14), rgba(14, 165, 233, 0.14));
+
+    --navy-dark: #F1F5F9;
+    --navy-deep: #0C4A6E;
+    --navy-medium: #0284C7;
+    --navy-bright: #38BDF8;
+
+    --bg-light: #0B1526;
+    --bg-page: #0B1526;
+    --bg-surface: #122038;
+    --bg-surface-alt: #162744;
+    --bg-surface-hover: #1A2E4C;
+    --bg-header: #0F1C31;
+    --bg-sidebar: linear-gradient(180deg, #082F49 0%, #0C4A6E 100%);
+    --bg-sidebar-hover: rgba(56, 189, 248, 0.14);
+    --bg-sidebar-footer: rgba(8, 47, 73, 0.65);
+
+    --text-color: #F1F5F9;
+    --text-primary: #F1F5F9;
+    --text-secondary: #94A3B8;
+    --text-muted: #7C92B0;
+    --text-heading: #F8FAFC;
+    --text-accent: #38BDF8;
+    --sidebar-text: #E2E8F0;
+    --sidebar-text-muted: #94A3B8;
+    --text-on-gold: #0F172A;
+
+    --border-color: #1E3A5F;
+    --border-strong: #2B4C7E;
+    --sidebar-border: rgba(56, 189, 248, 0.16);
+    --card-shadow: 0 4px 16px rgba(4, 10, 22, 0.45);
+    --dropdown-shadow: 0 14px 34px rgba(3, 8, 18, 0.65);
+
+    --input-bg: #0D192E;
+    --input-readonly-bg: #101E36;
+    --input-border: #1E3A5F;
+    --input-focus-border: #38BDF8;
+    --input-focus-ring: rgba(56, 189, 248, 0.25);
+    --input-placeholder: #64748B;
+
+    --table-header-bg: #163256;
+    --table-header-soft-bg: #1A2E4C;
+    --table-header-border: #234775;
+    --table-row-hover: rgba(56, 189, 248, 0.08);
+    --unread-bg: rgba(56, 189, 248, 0.14);
+    --unread-border: #38BDF8;
+    --scrollbar-thumb: rgba(148, 163, 184, 0.25);
+    --scrollbar-thumb-hover: rgba(56, 189, 248, 0.55);
 
     --status-success: #4ADE80;
-    --status-success-bg: rgba(34, 197, 94, 0.14);
+    --status-success-bg: rgba(74, 222, 128, 0.15);
     --status-success-border: rgba(74, 222, 128, 0.32);
-    --status-warning: #FBBF24;
-    --status-warning-bg: rgba(245, 158, 11, 0.14);
-    --status-warning-border: rgba(251, 191, 36, 0.32);
+    --status-warning: #FACC15;
+    --status-warning-bg: rgba(250, 204, 21, 0.15);
+    --status-warning-border: rgba(250, 204, 21, 0.32);
     --status-danger: #F87171;
-    --status-danger-bg: rgba(239, 68, 68, 0.14);
+    --status-danger-bg: rgba(248, 113, 113, 0.15);
     --status-danger-border: rgba(248, 113, 113, 0.32);
     --status-info: #38BDF8;
-    --status-info-bg: rgba(56, 189, 248, 0.14);
+    --status-info-bg: rgba(56, 189, 248, 0.15);
     --status-info-border: rgba(56, 189, 248, 0.32);
 
     --bs-body-bg: var(--bg-page);
@@ -190,8 +255,8 @@
     --bs-heading-color: var(--text-heading);
     --bs-secondary-color: var(--text-secondary);
     --bs-emphasis-color: #FFFFFF;
-    --bs-link-color: #E26A99;
-    --bs-link-hover-color: #F093B8;
+    --bs-link-color: #38BDF8;
+    --bs-link-hover-color: #7DD3FC;
 
     --bs-form-control-bg: var(--input-bg);
     --bs-form-control-color: var(--text-primary);
@@ -212,7 +277,6 @@
 
 /* ---------------------------------------------------
    RESPONSIVE VIEWPORT SCALE & TYPOGRAPHY HIERARCHY
-   (Cân chỉnh tỷ lệ vừa mắt ở zoom 100% trên màn hình Laptop)
 --------------------------------------------------- */
 html {
     font-size: 13.5px;
@@ -240,7 +304,6 @@ body {
     letter-spacing: -0.005em;
 }
 
-/* Mix Font: Plus Jakarta Sans cho tiêu đề & số liệu nổi bật */
 h1, .h1,
 h2, .h2,
 h3, .h3,
@@ -257,7 +320,6 @@ h6, .h6,
     letter-spacing: -0.018em;
 }
 
-/* Căn thẳng cột số liệu, mã học sinh, thời khóa biểu */
 .table td,
 .table th,
 .badge,
@@ -288,7 +350,7 @@ header.navbar .fa-moon {
 }
 
 header.navbar .fa-sun {
-    color: #FBBF24 !important;
+    color: var(--sun-gold) !important;
 }
 
 header.navbar .rounded-circle.bg-danger {
@@ -301,7 +363,7 @@ header.navbar .rounded-circle.bg-danger {
     border-color: var(--border-color);
     color: var(--text-primary);
     box-shadow: var(--card-shadow);
-    border-radius: 12px;
+    border-radius: 14px;
 }
 
 .main-card,
@@ -320,7 +382,6 @@ header.navbar .rounded-circle.bg-danger {
     border-color: var(--border-color) !important;
 }
 
-/* Tinh chỉnh bảng cho gọn gàng, hạn chế rớt dòng */
 .table > :not(caption) > * > * {
     padding: 0.65rem 0.85rem;
     vertical-align: middle;
@@ -457,14 +518,19 @@ header.navbar .rounded-circle.bg-danger {
 }
 
 /* ---------------------------------------------------
-   BRAND UTILITY CLASSES
+   BRAND & ELEMENTARY THEME UTILITY CLASSES
 --------------------------------------------------- */
-.bg-navy-dark { background-color: var(--primary) !important; color: #FFFFFF; }
-.bg-navy-deep { background-color: #152854 !important; color: #FFFFFF; }
-.bg-navy-medium { background-color: var(--secondary) !important; color: #FFFFFF; }
+.bg-navy-dark { background-color: var(--blue-sky-deep) !important; color: #FFFFFF; }
+.bg-navy-deep { background-color: #01579B !important; color: #FFFFFF; }
+.bg-navy-medium { background-color: var(--blue-sky-primary) !important; color: #FFFFFF; }
 .bg-navy-bright { background-color: var(--accent) !important; color: #FFFFFF; }
 .text-navy-dark { color: var(--text-heading) !important; }
 .text-navy-bright { color: var(--text-accent) !important; }
+
+.bg-sky-soft { background-color: var(--blue-sky-soft) !important; color: var(--blue-sky-deep) !important; }
+.bg-sun-soft { background-color: var(--sun-warm-light) !important; color: var(--sun-badge-text) !important; }
+.bg-meadow-soft { background-color: var(--meadow-soft) !important; color: var(--meadow-deep) !important; }
+.bg-warm-tint { background-color: var(--bg-warm-tint) !important; }
 
 /* Scrollbar */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -475,7 +541,7 @@ header.navbar .rounded-circle.bg-danger {
 
 
 /* ---------------------------------------------------
-   SIDEBAR - HERITAGE MODERN (COMPACT PROPORTION)
+   SIDEBAR - XANH HI VỌNG & NÚT CHỌN VÀNG NẮNG ẤM
 --------------------------------------------------- */
 .wrapper {
     display: flex;
@@ -533,17 +599,17 @@ header.navbar .rounded-circle.bg-danger {
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid rgba(255,255,255,0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
     border-radius: 8px;
-    background: rgba(255,255,255,0.08);
+    background: rgba(255, 255, 255, 0.14);
     color: #FFFFFF;
     cursor: pointer;
     transition: all 0.2s ease;
 }
 
 .sidebar-toggle:hover {
-    background: rgba(255,255,255,0.17);
-    border-color: rgba(255,255,255,0.3);
+    background: rgba(255, 255, 255, 0.25);
+    border-color: rgba(255, 255, 255, 0.45);
 }
 
 /* Sidebar Menu */
@@ -565,9 +631,9 @@ header.navbar .rounded-circle.bg-danger {
     padding: 6px 9px;
     margin: 0;
     border: 1px solid transparent;
-    border-radius: 10px;
+    border-radius: 12px;
     color: var(--sidebar-text);
-    background: rgba(255,255,255,0.035);
+    background: rgba(255, 255, 255, 0.06);
     font-family: var(--font-heading);
     font-size: 0.92rem;
     font-weight: 600;
@@ -577,16 +643,17 @@ header.navbar .rounded-circle.bg-danger {
 .sidebar .nav-link:hover {
     color: #FFFFFF;
     background: var(--bg-sidebar-hover);
-    border-color: rgba(255,255,255,0.09);
+    border-color: rgba(255, 255, 255, 0.22);
     transform: translateX(2px);
 }
 
+/* Tab đang kích hoạt: Nền vàng nắng ấm, chữ xanh đậm tương phản cao */
 .sidebar .nav-link.active {
-    color: #FFFFFF;
-    background: var(--brand-gradient);
-    border-color: rgba(255,255,255,0.17);
+    color: var(--text-on-gold) !important;
+    background: var(--sun-gold) !important;
+    border-color: var(--sun-amber) !important;
     font-weight: 700;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.20);
+    box-shadow: 0 4px 12px rgba(2, 88, 145, 0.22);
 }
 
 .sidebar .nav-icon {
@@ -597,20 +664,20 @@ header.navbar .rounded-circle.bg-danger {
     align-items: center;
     justify-content: center;
     border-radius: 8px;
-    background: rgba(255,255,255,0.09);
-    color: #DCE6FA;
+    background: rgba(255, 255, 255, 0.16);
+    color: #FFFFFF;
     font-size: 0.92rem;
     transition: all 0.2s ease;
 }
 
 .sidebar .nav-link:hover .nav-icon {
-    background: rgba(255,255,255,0.15);
+    background: rgba(255, 255, 255, 0.24);
     color: #FFFFFF;
 }
 
 .sidebar .nav-link.active .nav-icon {
-    background: rgba(255,255,255,0.19);
-    color: #FFFFFF;
+    background: rgba(30, 41, 59, 0.12);
+    color: var(--text-on-gold);
 }
 
 .sidebar .nav-label {
@@ -627,7 +694,7 @@ header.navbar .rounded-circle.bg-danger {
 
 .sidebar-footer-box {
     padding: 10px 8px;
-    border: 1px solid rgba(255,255,255,0.10);
+    border: 1px solid rgba(255, 255, 255, 0.20);
     border-radius: 10px;
     background: var(--bg-sidebar-footer);
     text-align: center;
@@ -665,7 +732,7 @@ header.navbar .rounded-circle.bg-danger {
     width: 34px;
     height: 34px;
     font-size: 0.92rem;
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.16);
 }
 
 .wrapper.sidebar-collapsed .sidebar-toggle i {
@@ -711,7 +778,7 @@ header.navbar .rounded-circle.bg-danger {
 }
 
 .sidebar-menu::-webkit-scrollbar-thumb {
-    background: rgba(255,255,255,0.18);
+    background: rgba(255, 255, 255, 0.25);
     border-radius: 10px;
 }
 
@@ -731,7 +798,7 @@ header.navbar .rounded-circle.bg-danger {
 
     .sidebar.show {
         margin-left: 0;
-        box-shadow: 5px 0 20px rgba(0,0,0,0.25);
+        box-shadow: 5px 0 20px rgba(2, 119, 189, 0.25);
     }
 
     .wrapper.sidebar-collapsed .sidebar {
@@ -777,7 +844,7 @@ header.navbar .rounded-circle.bg-danger {
     background: var(--brand-gradient-hover) !important;
     border-color: transparent !important;
     color: #FFFFFF !important;
-    box-shadow: 0 6px 16px rgba(82, 54, 111, 0.28) !important;
+    box-shadow: 0 6px 16px rgba(2, 119, 189, 0.28) !important;
 }
 
 .btn-navy-bright:focus-visible,
@@ -800,9 +867,9 @@ header.navbar .rounded-circle.bg-danger {
 
 .custom-btn-outline:hover:not(:disabled),
 .btn-outline-secondary.bg-white:hover:not(:disabled) {
-    background-color: var(--bg-surface-hover) !important;
-    color: var(--text-heading) !important;
-    border-color: var(--secondary) !important;
+    background-color: var(--blue-sky-tint) !important;
+    color: var(--blue-sky-deep) !important;
+    border-color: var(--blue-sky-primary) !important;
 }
 
 .btn-light {
@@ -823,7 +890,7 @@ header.navbar .rounded-circle.bg-danger {
 
 [data-bs-theme="dark"] .btn-outline-secondary:hover:not(:disabled) {
     background-color: var(--bg-surface-hover);
-    border-color: var(--accent);
+    border-color: var(--blue-sky-primary);
     color: #FFFFFF;
 }
 

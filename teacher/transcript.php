@@ -11,7 +11,6 @@ $sql_nam = "SELECT ma_nam FROM nam_hoc WHERE CURDATE() BETWEEN ngay_bat_dau AND 
 $result_nam = mysqli_query($conn, $sql_nam);
 $nam_hoc_hien_tai = mysqli_fetch_assoc($result_nam)['ma_nam'] ?? '2026-2027';
 
-// Lấy danh sách lớp chủ nhiệm
 $sql_lop = "
     SELECT DISTINCT lh.khoi, lh.ma_nhom_lop, lh.stt, lh.ma_truong 
     FROM lop_hoc lh
@@ -25,20 +24,10 @@ $danh_sach_lop = mysqli_fetch_all(mysqli_stmt_get_result($stmt_lop), MYSQLI_ASSO
 
 $get_lop = $_GET['lop'] ?? '';
 $searchKeyword = $_GET['search'] ?? '';
-
-// Lấy thông tin lớp đã chọn để hiển thị tiêu đề nếu có
-$ten_lop_chon = "";
-if (!empty($get_lop)) {
-    $lopData = explode('_', $get_lop);
-    if (count($lopData) >= 3) {
-        $ten_lop_chon = "Lớp " . $lopData[0] . "/" . $lopData[2];
-    }
-}
 ?>
 
 <?php include '../includes/header.php'; ?>
 
-<!-- Gọi table_sys.css chuẩn của hệ thống -->
 <link rel="stylesheet" href="<?= $base_url ?>assets/css/table_sys.css?v=<?= time() ?>">
 <link rel="stylesheet" href="<?= $base_url ?>assets/css/transcript.css?v=<?= time() ?>">
 
@@ -105,21 +94,22 @@ if (!empty($get_lop)) {
                     <thead class="table-navy-custom align-middle">
                         <tr>
                             <th width="5%">STT</th>
-                            <th width="15%">Mã học sinh</th>
-                            <th width="22%">Họ và tên</th>
-                            <th width="13%">Ngày sinh</th>
-                            <th width="22%">Trạng thái</th>
-                            <th width="23%">Hành động</th>
+                            <th width="13%">Mã học sinh</th>
+                            <th width="20%">Họ và tên</th>
+                            <th width="11%">Ngày sinh</th>
+                            <th width="21%">Kết quả &amp; Danh hiệu</th>
+                            <th width="14%">Trạng thái</th>
+                            <th width="16%">Hành động</th>
                         </tr>
                     </thead>
                     <tbody id="hocBaListBody">
                         <?php if (empty($get_lop)): ?>
                             <tr>
-                                <td colspan="6" class="text-center py-4 text-muted">Vui lòng chọn lớp chủ nhiệm để xem danh sách.</td>
+                                <td colspan="7" class="text-center py-4 text-muted">Vui lòng chọn lớp chủ nhiệm để xem danh sách.</td>
                             </tr>
                         <?php else: ?>
                             <tr>
-                                <td colspan="6" class="text-center py-4 text-muted">Đang tải dữ liệu...</td>
+                                <td colspan="7" class="text-center py-4 text-muted">Đang tải dữ liệu...</td>
                             </tr>
                         <?php endif; ?>
                     </tbody>

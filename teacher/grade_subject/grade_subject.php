@@ -71,7 +71,7 @@ $danh_sach_lop = mysqli_fetch_all(mysqli_stmt_get_result($stmt_lop), MYSQLI_ASSO
                         <div class="step-counter">3</div>
                         <div class="step-name">Đánh giá năng lực</div>
                     </a>
-                   
+
                 </div>
             </div>
         </div>
@@ -82,30 +82,30 @@ $danh_sach_lop = mysqli_fetch_all(mysqli_stmt_get_result($stmt_lop), MYSQLI_ASSO
         <select class="form-select shadow-none bg-light fw-bold text-navy-dark w-auto custom-input" id="selectLop">
             <option value="" disabled <?= empty($get_lop) ? 'selected' : '' ?>><i class="fa-solid fa-list"></i> Chọn lớp</option>
             <?php foreach ($danh_sach_lop as $lop): ?>
-                <?php 
-                    $val = $lop['khoi'] . '_' . $lop['ma_nhom_lop'] . '_' . $lop['stt'] . '_' . $lop['ma_truong']; 
-                    $is_cn = ($lop['chu_nhiem'] == $ma_gv) ? '1' : '0';
-                    $selected = ($val === $get_lop) ? 'selected' : '';
+                <?php
+                $val = $lop['khoi'] . '_' . $lop['ma_nhom_lop'] . '_' . $lop['stt'] . '_' . $lop['ma_truong'];
+                $is_cn = ($lop['chu_nhiem'] == $ma_gv) ? '1' : '0';
+                $selected = ($val === $get_lop) ? 'selected' : '';
                 ?>
                 <option value="<?= $val ?>" data-cn="<?= $is_cn ?>" <?= $selected ?>>
-    Lớp <?= $lop['khoi'] . $lop['ma_nhom_lop'] . $lop['stt'] ?>
-</option>
+                    Lớp <?= $lop['khoi'] . $lop['ma_nhom_lop'] . $lop['stt'] ?>
+                </option>
             <?php endforeach; ?>
         </select>
-        
+
         <div class="btn-group shadow-sm" role="group" id="groupHocKy">
-            <input type="radio" class="btn-check" name="btnHocKy" id="btnHK1" value="HK1" <?= ($get_hk=='HK1')?'checked':'' ?>>
+            <input type="radio" class="btn-check" name="btnHocKy" id="btnHK1" value="HK1" <?= ($get_hk == 'HK1') ? 'checked' : '' ?>>
             <label class="btn btn-outline-navy custom-pill fw-medium" for="btnHK1">Học kỳ 1</label>
-            <input type="radio" class="btn-check" name="btnHocKy" id="btnHK2" value="HK2" <?= ($get_hk=='HK2')?'checked':'' ?>>
+            <input type="radio" class="btn-check" name="btnHocKy" id="btnHK2" value="HK2" <?= ($get_hk == 'HK2') ? 'checked' : '' ?>>
             <label class="btn btn-outline-navy custom-pill fw-medium" for="btnHK2">Học kỳ 2</label>
         </div>
 
         <div class="d-flex align-items-center gap-2 ms-2">
             <span class="small text-muted fw-medium text-nowrap">Đợt nhập điểm:</span>
             <select class="form-select form-select-sm shadow-none custom-input w-auto" id="selectDotNhap">
-                <option value="all" <?= ($get_dot=='all')?'selected':'' ?>>-- Tất cả --</option>
-                <option value="giua_ky" <?= ($get_dot=='giua_ky')?'selected':'' ?>>Giữa học kỳ</option>
-                <option value="cuoi_ky" <?= ($get_dot=='cuoi_ky')?'selected':'' ?>>Cuối học kỳ</option>
+                <option value="all" <?= ($get_dot == 'all') ? 'selected' : '' ?>>-- Tất cả --</option>
+                <option value="giua_ky" <?= ($get_dot == 'giua_ky') ? 'selected' : '' ?>>Giữa học kỳ</option>
+                <option value="cuoi_ky" <?= ($get_dot == 'cuoi_ky') ? 'selected' : '' ?>>Cuối học kỳ</option>
             </select>
         </div>
 
@@ -130,11 +130,20 @@ $danh_sach_lop = mysqli_fetch_all(mysqli_stmt_get_result($stmt_lop), MYSQLI_ASSO
     <div class="card border-0 shadow-sm rounded-4 main-card overflow-hidden d-none" id="bangDiemCard">
         <div class="card-header bg-light border-bottom p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
             <h6 class="fw-bold text-navy-dark mb-0">Danh sách đánh giá</h6>
-            <div class="d-flex gap-2">
+            <div class="d-flex align-items-center gap-2">
                 <input type="file" id="importExcel" accept=".xlsx, .xls" class="d-none">
-                <button class="btn btn-sm btn-outline-secondary fw-bold bg-white shadow-sm" onclick="document.getElementById('importExcel').click()"><i class="fa-solid fa-file-import me-1"></i> Nhập dữ liệu</button>
-                <button class="btn btn-sm btn-outline-secondary fw-bold bg-white shadow-sm" id="btnExport"><i class="fa-solid fa-file-export me-1"></i> Xuất dữ liệu</button>
-                <button class="btn btn-sm btn-navy-bright fw-bold text-white shadow-sm px-4" id="btnLuuDiem"><i class="fa-solid fa-floppy-disk me-1"></i> Lưu</button>
+                <button type="button" class="btn btn-outline-secondary btn-icon-action bg-white shadow-sm" id="btnPrintGrade" title="In sổ đánh giá (A4 ngang)" aria-label="In sổ đánh giá">
+                    <i class="fa-solid fa-print"></i>
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-icon-action bg-white shadow-sm" onclick="document.getElementById('importExcel').click()" title="Nhập dữ liệu từ Excel" aria-label="Nhập dữ liệu từ Excel">
+                    <i class="fa-solid fa-file-import"></i>
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-icon-action bg-white shadow-sm" id="btnExport" title="Xuất dữ liệu ra Excel" aria-label="Xuất dữ liệu ra Excel">
+                    <i class="fa-solid fa-file-export"></i>
+                </button>
+                <button type="button" class="btn btn-navy-bright fw-bold text-white shadow-sm px-4" style="height: 36px;" id="btnLuuDiem">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Lưu
+                </button>
             </div>
         </div>
 

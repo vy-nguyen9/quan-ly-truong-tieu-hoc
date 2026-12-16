@@ -129,7 +129,7 @@ foreach($list_pcnl as $p) {
 }
 
 // -------------------------------------------------------------------------------------------------
-// THUẬT TOÁN TÍNH ĐIỂM (PREVIEW HIỂN THỊ CHÍNH XÁC)
+// THUẬT TOÁN TÍNH ĐIỂM (PREVIEW HIỂN THỊ CHÍNH XÁC THEO THÔNG TƯ 27)
 // -------------------------------------------------------------------------------------------------
 $tong_so_mon_bb = count($list_mon);
 $mon_da_nhap = 0; $so_mon_t = 0; $so_mon_c = 0;
@@ -150,22 +150,16 @@ foreach ($list_mon as $m) {
 }
 
 $sql_diem_danh = "
-    SELECT 
-        SUM(buoi_nghi_sang + buoi_nghi_chieu) / 2.0 AS tong_ngay_nghi
+    SELECT SUM(buoi_nghi_sang + buoi_nghi_chieu) / 2.0 AS tong_ngay_nghi
     FROM (
-        SELECT 
+        SELECT
             ngay,
-            CASE 
-                WHEN COUNT(CASE WHEN tiet_hoc BETWEEN 1 AND 4 THEN 1 END) > 0 
-                 AND COUNT(CASE WHEN tiet_hoc BETWEEN 1 AND 4 AND LOWER(trang_thai) NOT LIKE '%vắng%' THEN 1 END) = 0 
-                THEN 1 ELSE 0 
-            END AS buoi_nghi_sang,
-            
-            CASE 
-                WHEN COUNT(CASE WHEN tiet_hoc BETWEEN 5 AND 8 THEN 1 END) > 0 
-                 AND COUNT(CASE WHEN tiet_hoc BETWEEN 5 AND 8 AND LOWER(trang_thai) NOT LIKE '%vắng%' THEN 1 END) = 0 
-                THEN 1 ELSE 0 
-            END AS buoi_nghi_chieu
+            CASE WHEN COUNT(CASE WHEN tiet_hoc BETWEEN 1 AND 4 THEN 1 END) > 0
+                  AND COUNT(CASE WHEN tiet_hoc BETWEEN 1 AND 4 AND LOWER(trang_thai) NOT LIKE '%vắng%' THEN 1 END) = 0
+            THEN 1 ELSE 0 END AS buoi_nghi_sang,
+            CASE WHEN COUNT(CASE WHEN tiet_hoc BETWEEN 5 AND 8 THEN 1 END) > 0
+                  AND COUNT(CASE WHEN tiet_hoc BETWEEN 5 AND 8 AND LOWER(trang_thai) NOT LIKE '%vắng%' THEN 1 END) = 0
+            THEN 1 ELSE 0 END AS buoi_nghi_chieu
         FROM diem_danh
         WHERE ma_hoc_sinh = ? AND ma_nam = ?
         GROUP BY ngay
@@ -181,46 +175,19 @@ $ket_qua_gd_calc = 'Chưa đủ điều kiện đánh giá';
 $danh_hieu_calc = '';
 $hoan_thanh_ct_calc = '';
 
-// Xét điều kiện: Nếu tổng ngày nghỉ (cả có phép & không phép) > 45 ngày -> Buộc ở lại lớp
 if ($tong_ngay_nghi > 45) {
     $ket_qua_gd_calc = 'Chưa hoàn thành';
     $hoan_thanh_ct_calc = 'Chưa hoàn thành chương trình lớp học (Nghỉ quá 45 ngày)';
-} 
-// Nếu không vi phạm ngày nghỉ, xét tiếp học lực như cũ
-else if ($mon_da_nhap >= $tong_so_mon_bb && $pcnl_da_nhap >= 8) { 
+} elseif ($mon_da_nhap >= $tong_so_mon_bb && $pcnl_da_nhap >= 8) {
     if ($so_mon_c == 0 && $so_pcnl_c == 0 && (!$has_diem || $diem_min >= 5)) {
         $hoan_thanh_ct_calc = 'Hoàn thành chương trình lớp học';
-        
-        if ($so_mon_t == $tong_so_mon_bb && $so_pcnl_t == 8 && $has_diem && $diem_min >= 9) {
+
+        if ($so_mon_t == $tong_so_mon_bb && $so_pcnl_t == 8 && (!$has_diem || $diem_min >= 9)) {
             $ket_qua_gd_calc = 'Hoàn thành xuất sắc';
             $danh_hieu_calc = 'Học sinh Xuất sắc';
-        } elseif ($so_mon_t == $tong_so_mon_bb && $so_pcnl_t == 8 && $has_diem && $diem_min >= 7) {
+        } elseif ($so_mon_t == $tong_so_mon_bb && $so_pcnl_t == 8 && (!$has_diem || $diem_min >= 7)) {
             $ket_qua_gd_calc = 'Hoàn thành tốt';
-            $danh_hieu_calc = 'Học sinh Tiêu biểu';
-        } else {
-            $ket_qua_gd_calc = 'Hoàn thành';
-        }
-    } else {
-        $ket_qua_gd_calc = 'Chưa hoàn thành';
-        $hoan_thanh_ct_calc = 'Chưa hoàn thành chương trình lớp học';
-    }
-}
-
-$ket_qua_gd_calc = 'Chưa đủ điều kiện đánh giá';
-$danh_hieu_calc = '';
-$hoan_thanh_ct_calc = '';
-
-// ĐIỀU KIỆN ĐÃ SỬA: Đủ số môn bắt buộc của Khối đó và đủ 8 PCNL
-if ($mon_da_nhap >= $tong_so_mon_bb && $pcnl_da_nhap >= 8) { 
-    if ($so_mon_c == 0 && $so_pcnl_c == 0 && (!$has_diem || $diem_min >= 5)) {
-        $hoan_thanh_ct_calc = 'Hoàn thành chương trình lớp học';
-        
-        if ($so_mon_t == $tong_so_mon_bb && $so_pcnl_t == 8 && $has_diem && $diem_min >= 9) {
-            $ket_qua_gd_calc = 'Hoàn thành xuất sắc';
-            $danh_hieu_calc = 'Học sinh Xuất sắc';
-        } elseif ($so_mon_t == $tong_so_mon_bb && $so_pcnl_t == 8 && $has_diem && $diem_min >= 7) {
-            $ket_qua_gd_calc = 'Hoàn thành tốt';
-            $danh_hieu_calc = 'Học sinh Tiêu biểu';
+            // Học sinh Tiêu biểu do tập thể lớp bình bầu và GVCN xác nhận khi ký chốt
         } else {
             $ket_qua_gd_calc = 'Hoàn thành';
         }
@@ -231,27 +198,36 @@ if ($mon_da_nhap >= $tong_so_mon_bb && $pcnl_da_nhap >= 8) {
 }
 
 // 5. Lấy trạng thái Học bạ CSDL
-$sql_hb = "SELECT danh_hieu, duoc_len_lop, da_chot FROM hoc_ba WHERE ma_hoc_sinh = ? AND ma_nam = ?";
+$sql_hb = "SELECT ket_qua_ca_nam, danh_hieu, duoc_len_lop, da_chot FROM hoc_ba WHERE ma_hoc_sinh = ? AND ma_nam = ?";
 $stmt_hb = mysqli_prepare($conn, $sql_hb);
 mysqli_stmt_bind_param($stmt_hb, "ss", $ma_hs, $namHoc);
 mysqli_stmt_execute($stmt_hb);
 $hb_info = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_hb));
 
-$da_chot = $hb_info['da_chot'] ?? 0;
+$da_chot = (int)($hb_info['da_chot'] ?? 0);
 
-if ($da_chot) {
+if ($da_chot === 1) {
     $danh_hieu = $hb_info['danh_hieu'] ?? '';
     $duoc_len_lop = $hb_info['duoc_len_lop'] ?? null;
-    $hoan_thanh_ct = ($duoc_len_lop == 1) ? 'Hoàn thành chương trình lớp học' : (($duoc_len_lop === 0 || $duoc_len_lop === '0') ? 'Chưa hoàn thành chương trình lớp học' : '');
-    
-    if (strpos($danh_hieu, 'Xuất sắc') !== false) $ket_qua_gd = 'Hoàn thành xuất sắc';
-    elseif (strpos($danh_hieu, 'Tiêu biểu') !== false) $ket_qua_gd = 'Hoàn thành tốt';
-    elseif ($duoc_len_lop == 1) $ket_qua_gd = 'Hoàn thành';
-    else $ket_qua_gd = 'Chưa hoàn thành';
+    $hoan_thanh_ct = ($duoc_len_lop == 1)
+        ? 'Hoàn thành chương trình lớp học'
+        : (($duoc_len_lop === 0 || $duoc_len_lop === '0') ? 'Chưa hoàn thành chương trình lớp học' : '');
+
+    if (!empty($hb_info['ket_qua_ca_nam'])) {
+        $ket_qua_gd = $hb_info['ket_qua_ca_nam'];
+    } elseif (strpos($danh_hieu, 'Xuất sắc') !== false) {
+        $ket_qua_gd = 'Hoàn thành xuất sắc';
+    } elseif (strpos($danh_hieu, 'Tiêu biểu') !== false) {
+        $ket_qua_gd = 'Hoàn thành tốt';
+    } elseif ($duoc_len_lop == 1) {
+        $ket_qua_gd = 'Hoàn thành';
+    } else {
+        $ket_qua_gd = 'Chưa hoàn thành';
+    }
 } else {
     $danh_hieu = $danh_hieu_calc;
     $hoan_thanh_ct = $hoan_thanh_ct_calc;
-    $ket_qua_gd = ($ket_qua_gd_calc === 'Chưa đủ điều kiện đánh giá') ? $ket_qua_gd_calc : $ket_qua_gd_calc;
+    $ket_qua_gd = $ket_qua_gd_calc;
 }
 
 function getTenMucDat($val) {
@@ -272,8 +248,8 @@ function getTenMucDat($val) {
 </head>
 <body>
     <div class="no-print print-controls">
-        <button onclick="window.print()" class="btn-print"><i class="fa-solid fa-print"></i> In Học Bạ</button>
-        <button onclick="window.close()" class="btn-close"><i class="fa-solid fa-xmark"></i> Đóng</button>
+        <button onclick="window.print()" class="btn-print"><i class="fa-solid fa-print"></i></button>
+        <button onclick="window.close()" class="btn-close"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
     <!-- TRANG 1: TRANG BÌA -->

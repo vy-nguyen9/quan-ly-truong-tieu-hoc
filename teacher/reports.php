@@ -53,7 +53,7 @@ include '../includes/header.php';
 
 <link rel="stylesheet" href="<?= $base_url ?>assets/css/reports.css?v=<?= time() ?>">
 
-<div class="container-fluid py-4 bg-slate-50" id="reportApp" data-mode="single" data-nam-hoc="<?= htmlspecialchars($nam_hoc) ?>">
+<div class="container-fluid py-4 bg-slate-50 no-print" id="reportApp" data-mode="single" data-nam-hoc="<?= htmlspecialchars($nam_hoc) ?>">
     <!-- Khối tiêu đề & Thanh công cụ -->
     <div class="card rounded-4 report-header-card mb-4">
         <div class="report-top-strip"></div>
@@ -61,10 +61,9 @@ include '../includes/header.php';
             <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
                 <div>
                     <h4 class="fw-bold text-navy-dark mb-1">Thống kê tình hình lớp học</h4>
-                    <!-- <p class="text-muted small mb-0">Theo dõi nhanh phổ đánh giá môn học, học sinh cần hỗ trợ và tình hình chuyên cần</p> -->
                 </div>
 
-                <div class="d-flex align-items-center flex-nowrap gap-2 flex-shrink-0">
+                <div class="d-flex align-items-center flex-wrap gap-2 flex-shrink-0">
                     <div class="report-segment-control" role="tablist">
                         <button class="segment-btn active" id="tab-academic" data-tab="academic" type="button">
                             Kết quả học tập
@@ -73,6 +72,14 @@ include '../includes/header.php';
                             Chuyên cần
                         </button>
                     </div>
+
+                    <button type="button" id="btnPrintReport" class="btn custom-btn-outline fw-semibold rounded-3 px-3 py-2 text-nowrap">
+                        <i class="fa-solid fa-print"></i>
+                    </button>
+
+                    <button type="button" id="btnExportReportExcel" class="btn custom-btn-outline fw-semibold rounded-3 px-3 py-2 text-nowrap">
+                        <i class="fa-solid fa-file-export"></i> 
+                    </button>
 
                     <a href="report_compare.php" id="btnGoCompare" class="btn btn-navy-bright fw-semibold rounded-3 px-3 py-2 text-nowrap">
                         So sánh 2 học kỳ
@@ -175,26 +182,24 @@ include '../includes/header.php';
                 <div class="card rounded-4 main-card h-100">
                     <div class="card-header p-3 d-flex justify-content-between align-items-center">
                         <h6 class="fw-bold text-navy-dark mb-0">Phân nhóm học lực</h6>
-                        <!-- <span class="badge bg-light text-secondary border small">Tính theo môn học</span> -->
                     </div>
                     <div class="card-body p-4 d-flex flex-column justify-content-between">
                         <div id="studentTierSummary" class="mb-3">
                             <div class="d-flex justify-content-between flex-wrap gap-2 small fw-semibold mb-2">
-                                <span style="color: #0D9488;">Nổi bật: <strong id="tierTopCount">0</strong> HS</span>
-                                <span style="color: #1D356D;">Đạt yêu cầu: <strong id="tierMidCount">0</strong> HS</span>
-                                <span style="color: #C23E73;">Cần hỗ trợ: <strong id="tierSupportCount">0</strong> HS</span>
+                                <span style="color: #16A34A;">Nổi bật: <strong id="tierTopCount">0</strong> HS</span>
+                                <span style="color: #0288D1;">Đạt yêu cầu: <strong id="tierMidCount">0</strong> HS</span>
+                                <span style="color: #DC2626;">Cần hỗ trợ: <strong id="tierSupportCount">0</strong> HS</span>
                             </div>
                             <div class="progress rounded-pill" style="height: 12px;">
-                                <div class="progress-bar" id="barTierTop" style="width: 0%; background-color: #10B981;"></div>
-                                <div class="progress-bar" id="barTierMid" style="width: 0%; background-color: #1D356D;"></div>
-                                <div class="progress-bar" id="barTierSupport" style="width: 0%; background-color: #C23E73;"></div>
+                                <div class="progress-bar" id="barTierTop" style="width: 0%; background-color: #16A34A;"></div>
+                                <div class="progress-bar" id="barTierMid" style="width: 0%; background-color: #0288D1;"></div>
+                                <div class="progress-bar" id="barTierSupport" style="width: 0%; background-color: #EF4444;"></div>
                             </div>
                         </div>
 
                         <div class="border-top pt-3 flex-grow-1 d-flex flex-column">
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <span class="small fw-bold text-navy-dark">Học sinh cần lưu ý</span>
-                                <!-- <span class="small text-muted">Các môn mức C</span> -->
                             </div>
                             <div id="supportStudentList" class="overflow-auto" style="max-height: 215px;">
                                 <div class="text-center text-muted small py-4">Đang tổng hợp dữ liệu...</div>
@@ -210,7 +215,6 @@ include '../includes/header.php';
     <!-- TAB 2: THỐNG KÊ CHUYÊN CẦN (GVCN)                                     -->
     <!-- ===================================================================== -->
     <div id="sectionAttendance" class="d-none">
-        <!-- Khối tổng hợp nhanh danh sách học sinh nghỉ vượt ngưỡng -->
         <div id="exceedSummaryCard" class="card rounded-4 main-card border-danger-subtle d-none mb-4">
             <div class="card-header p-3 d-flex justify-content-between align-items-center" style="background-color: var(--status-danger-bg);">
                 <h6 class="fw-bold mb-0" style="color: var(--status-danger);">
@@ -309,6 +313,94 @@ include '../includes/header.php';
     </div>
 </div>
 
+<!-- ========================================================================= -->
+<!-- MODAL XEM TRƯỚC BẢN IN & KHUNG IN HÀNH CHÍNH KHỔ A4                        -->
+<!-- ========================================================================= -->
+<div class="modal fade no-print" id="printPreviewModal" tabindex="-1" aria-labelledby="printPreviewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-navy-dark" id="printPreviewModalLabel">
+                    <i class="fa-solid fa-file-lines me-2"></i>Xem trước bản in báo cáo (Khổ A4)
+                </h5>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-navy-bright fw-semibold px-3" id="btnTriggerBrowserPrint">
+                        <i class="fa-solid fa-print me-1"></i> In / Lưu PDF
+                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+            </div>
+
+            <div class="modal-body bg-secondary-subtle p-3 p-md-4" id="printPreviewModalBody">
+                <div id="printBusinessNotice" class="alert alert-warning small mb-3 d-none" role="alert"></div>
+
+                <!-- Vùng nội dung văn bản hành chính A4 -->
+                <div id="printReportSheet" class="a4-admin-sheet mx-auto">
+                    <div class="admin-header-row">
+                        <div class="admin-header-left">
+                            <div class="admin-governing-body" id="printGoverningBody">..................................................</div>
+                            <div class="admin-school-name" id="printSchoolName">TRƯỜNG TIỂU HỌC ..............................</div>
+                            <div class="admin-underline-left"></div>
+                        </div>
+                        <div class="admin-header-right">
+                            <div class="admin-national-title">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+                            <div class="admin-national-motto">Độc lập - Tự do - Hạnh phúc</div>
+                            <div class="admin-underline-right"></div>
+                        </div>
+                    </div>
+
+                    <div class="admin-doc-title-block">
+                        <h2 class="admin-doc-title" id="printDocTitle">DANH SÁCH TỔNG HỢP KẾT QUẢ ĐÁNH GIÁ VÀ RÈN LUYỆN HỌC SINH</h2>
+                        <div class="admin-doc-meta" id="printDocMeta">
+                            <span>Năm học: <strong id="printMetaYear">...</strong></span>
+                            <span class="mx-3">|</span>
+                            <span>Lớp: <strong id="printMetaClass">...</strong></span>
+                            <span id="printMetaTermWrap">
+                                <span class="mx-3">|</span>
+                                <span>Học kỳ: <strong id="printMetaTerm">...</strong></span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <table class="admin-report-table">
+                        <thead id="printReportTableHead">
+                            <tr>
+                                <th style="width: 5%;">STT</th>
+                                <th style="width: 23%;">Họ và tên</th>
+                                <th style="width: 12%;">Ngày sinh</th>
+                                <th style="width: 9%;">Giới tính</th>
+                                <th style="width: 20%;">Đánh giá kết quả giáo dục</th>
+                                <th style="width: 20%;">Danh hiệu</th>
+                                <th style="width: 11%;">Được lên lớp</th>
+                            </tr>
+                        </thead>
+                        <tbody id="printReportTableBody">
+                            <tr>
+                                <td colspan="7" class="text-center">Đang tải dữ liệu...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div class="admin-signature-section">
+                        <div class="admin-sign-col-left">
+                            <div class="admin-sign-role">GIÁO VIÊN CHỦ NHIỆM</div>
+                            <div class="admin-sign-note">(Ký và ghi rõ họ tên)</div>
+                            <div class="admin-sign-space"></div>
+                        </div>
+                        <div class="admin-sign-col-right">
+                            <div class="admin-sign-date">................, ngày ...... tháng ...... năm 20....</div>
+                            <div class="admin-sign-role">HIỆU TRƯỞNG</div>
+                            <div class="admin-sign-note">(Ký và đóng dấu)</div>
+                            <div class="admin-sign-space"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="<?= $base_url ?>assets/js/reports.js?v=<?= time() ?>"></script>
 <?php include '../includes/footer.php'; ?>

@@ -122,7 +122,7 @@ include '../includes/header.php';
                     Tổng hợp học sinh tiến bộ
                 <!-- <span class="text-muted" style="font-size: 0.78rem;">Ghi nhận các học sinh có ít nhất 1 mặt tăng bậc từ HK1 sang HK2 và không có mặt nào bị giảm sút</span> -->
             </div>
-            <span class="fw-bold small" style="color: #0D9488;" id="holisticImprovedTotal">0 học sinh</span>
+            <span class="fw-bold small" style="color: #16A34A;" id="holisticImprovedTotal">0 học sinh</span>
         </div>
         <div class="card-body p-3">
             <div class="row g-2" id="holisticImprovedGrid">
