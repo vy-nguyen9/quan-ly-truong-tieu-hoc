@@ -61,12 +61,25 @@ if($hs_info['ma_dan_toc']) {
     $dan_toc = $res_dt['ten_dan_toc'] ?? '';
 }
 
-$sql_dc = "SELECT thon_xom, so_nha_ten_duong FROM dia_chi_chi_tiet WHERE ma_nguoi_dung = ? LIMIT 1";
+$sql_dc = "SELECT dc.so_nha_ten_duong, xp.ten_xa_phuong, tt.ten_tinh_thanh 
+           FROM dia_chi_chi_tiet dc
+           LEFT JOIN xa_phuong xp ON dc.ma_xa_phuong = xp.ma_xa_phuong
+           LEFT JOIN tinh_thanh tt ON dc.ma_tinh_thanh = tt.ma_tinh_thanh
+           WHERE dc.ma_nguoi_dung = ? 
+           ORDER BY dc.ma_loai_dia_chi ASC 
+           LIMIT 1";
 $stmt_dc = mysqli_prepare($conn, $sql_dc);
 mysqli_stmt_bind_param($stmt_dc, "s", $ma_hs);
 mysqli_stmt_execute($stmt_dc);
 $res_dc = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dc));
-if($res_dc) $dia_chi = trim(($res_dc['so_nha_ten_duong'] ?? '') . ' ' . ($res_dc['thon_xom'] ?? ''));
+if ($res_dc) {
+    $dc_parts = array_filter([
+        trim($res_dc['so_nha_ten_duong'] ?? ''),
+        trim($res_dc['ten_xa_phuong'] ?? ''),
+        trim($res_dc['ten_tinh_thanh'] ?? '')
+    ]);
+    $dia_chi = implode(', ', $dc_parts);
+}
 
 $sql_truong = "SELECT ten_truong FROM truong WHERE ma_truong = ?";
 $stmt_tr = mysqli_prepare($conn, $sql_truong);

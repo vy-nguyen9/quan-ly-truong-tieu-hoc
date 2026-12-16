@@ -25,26 +25,25 @@
     align-items: center;
 }
 
-/* Vẽ đường nối chạy từ tâm của stepper-item này sang stepper-item kế tiếp */
 .stepper-item:not(:last-child)::after {
     content: "";
     position: absolute;
-    top: 28px; /* = 50% chiều cao của hình tròn (56px) */
+    top: 28px;
     left: 50%;
     width: 100%;
     height: 2px;
     background-color: var(--border-strong);
-    z-index: -1; /* Ép đường gạch lùi xuống dưới hình tròn */
+    z-index: -1;
 }
 
 .stepper-item.active { opacity: 1; }
 .stepper-item.locked { cursor: not-allowed; opacity: 0.4; }
 
 .step-counter {
-    width: 56px; /* Hình tròn to hơn */
+    width: 56px;
     height: 56px;
     border-radius: 50%;
-    background-color: var(--bg-surface); /* Nền đặc để che đi đường gạch ở bên dưới */
+    background-color: var(--bg-surface);
     border: 2px solid var(--border-strong);
     color: var(--text-muted);
     display: flex;
@@ -55,7 +54,7 @@
     margin-bottom: 12px;
     transition: all 0.3s ease;
     position: relative;
-    z-index: 3; /* Nổi bật lên trên đường nối */
+    z-index: 3;
 }
 
 .stepper-item.active .step-counter {
@@ -189,22 +188,22 @@
 .custom-alert-info {
     background-color: rgba(194, 62, 115, 0.08);
     border-bottom: 1px solid rgba(194, 62, 115, 0.22);
-    color: var(--accent); /* #86396E - Hồng mận đậm dễ đọc trên nền sáng */
+    color: var(--accent);
 }
 
 .custom-alert-info strong {
-    color: var(--highlight); /* #C23E73 - Nhấn mạnh ký tự nhập */
+    color: var(--highlight);
 }
 
 /* Chế độ Dark Mode */
 [data-bs-theme="dark"] .custom-alert-info {
     background-color: rgba(194, 62, 115, 0.14);
     border-bottom: 1px solid rgba(226, 106, 153, 0.28);
-    color: var(--text-accent); /* #E26A99 - Hồng sáng dịu mắt trên nền tối */
+    color: var(--text-accent);
 }
 
 [data-bs-theme="dark"] .custom-alert-info strong {
-    color: #F49AC1; /* Hồng phấn sáng làm nổi bật chữ in đậm */
+    color: #F49AC1;
 }
 
 
@@ -216,20 +215,17 @@
 [data-bs-theme="dark"] .main-card { background-color: var(--bg-surface) !important; border: 1px solid var(--border-color) !important; }
 [data-bs-theme="dark"] .main-card .card-header { background-color: var(--bg-surface-alt) !important; border-bottom-color: var(--border-color) !important; }
 
-/* Fix nền bảng (tbody) bị trắng */
 [data-bs-theme="dark"] .main-card .bg-white,
 [data-bs-theme="dark"] .custom-grade-table tbody {
     background-color: transparent !important;
     color: var(--text-primary) !important;
 }
 
-/* Đổi màu chữ trong bảng */
 [data-bs-theme="dark"] .custom-grade-table td {
     color: var(--text-primary) !important;
     border-color: var(--border-color) !important;
 }
 
-/* Fix ô Lớp Chủ Nhiệm (bg-light) và thanh Search bị trắng */
 [data-bs-theme="dark"] select.bg-light,
 [data-bs-theme="dark"] input.bg-light,
 [data-bs-theme="dark"] .custom-input {
@@ -238,7 +234,6 @@
     border-color: var(--input-border) !important;
 }
 
-/* Đổi màu Badge mã học sinh */
 [data-bs-theme="dark"] .badge.bg-light {
     background-color: var(--bg-surface-alt) !important;
     color: var(--text-secondary) !important;
@@ -250,7 +245,6 @@
     color: #ffffff !important;
 }
 
-/* Fix ô Input nhập điểm và Input ghi chú trong bảng khi ở chế độ Dark Mode */
 [data-bs-theme="dark"] .custom-grade-table input[type="text"],
 [data-bs-theme="dark"] .custom-grade-table input[type="number"],
 [data-bs-theme="dark"] .custom-grade-table .input-nx {
@@ -259,7 +253,6 @@
     border-color: var(--input-border) !important;
 }
 
-/* Fix trạng thái Focus (khi click chuột vào) của các ô Input trong Dark Mode */
 [data-bs-theme="dark"] .custom-grade-table input[type="text"]:focus,
 [data-bs-theme="dark"] .custom-grade-table input[type="number"]:focus,
 [data-bs-theme="dark"] .custom-grade-table .input-nx:focus {
@@ -269,7 +262,6 @@
     box-shadow: 0 0 0 3px var(--input-focus-ring) !important;
 }
 
-/* Fix các nút bấm Outline (Nhập dữ liệu / Xuất dữ liệu) */
 [data-bs-theme="dark"] .btn-outline-secondary.bg-white {
     background-color: var(--bg-surface) !important;
     color: var(--text-primary) !important;
@@ -281,7 +273,6 @@
     border-color: var(--accent) !important;
 }
 
-/* Stepper trong Dark Mode */
 [data-bs-theme="dark"] .step-counter {
     background-color: var(--bg-surface) !important;
     border-color: var(--border-strong) !important;
@@ -412,7 +403,6 @@
     vertical-align: middle;
 }
 
-/* Cố định hàng 1 của tiêu đề (Giữa học kỳ / Cuối học kỳ) */
 .custom-grade-table thead tr:first-child th {
     position: sticky;
     top: 0;
@@ -420,7 +410,6 @@
     background-color: var(--table-header-bg) !important;
 }
 
-/* Cố định hàng 2 của tiêu đề (Khớp chính xác chiều cao 44px của hàng 1) */
 .custom-grade-table thead tr:nth-child(2) th {
     position: sticky;
     top: 44px;
@@ -429,7 +418,6 @@
     box-shadow: 0 2px 4px rgba(22, 33, 59, 0.14);
 }
 
-/* Khóa cứng kích thước 2 cột đầu để không bao giờ bị hở khoảng trắng */
 .custom-grade-table thead tr:first-child th:nth-child(1),
 .custom-grade-table tbody td:nth-child(1) {
     position: sticky;
@@ -450,13 +438,11 @@
     box-shadow: 3px 0 6px -2px rgba(22, 33, 59, 0.12);
 }
 
-/* Góc giao nhau (STT & Họ và tên trên Header) luôn nổi cao nhất */
 .custom-grade-table thead tr:first-child th:nth-child(1),
 .custom-grade-table thead tr:first-child th:nth-child(2) {
     z-index: 30;
 }
 
-/* Nền đặc 100% cho 2 cột cố định ở thân bảng để che tuyệt đối chữ khi cuộn ngang */
 .custom-grade-table tbody td:nth-child(1),
 .custom-grade-table tbody td:nth-child(2) {
     z-index: 12;
@@ -552,38 +538,66 @@
 }
 
 /* ==========================================================================
-   TRẠNG THÁI MÀU Ô NHẬP PCNL (PHỐI THEO BẢNG MÀU NAVY - TÍM MẬN CỦA STYLE.CSS)
+   TRẠNG THÁI MÀU CẢNH BÁO Ô NHẬP ĐIỂM / MỨC ĐẠT & NHẬN XÉT (DÙNG CHUNG CẢ 3 TRANG)
+   Đồng bộ bảng màu Brand (#C23E73 Hồng mận & #1D356D / #0369A1 Xanh hệ thống)
    ========================================================================== */
-/* 1. Chưa nhập mức đạt: Tím mận dịu + viền nét đứt đồng bộ brand */
-.custom-grade-table input.custom-select-grade.pcnl-state-empty {
-    background-color: rgba(82, 54, 111, 0.12) !important;
-    border: 1.5px dashed rgba(134, 57, 110, 0.55) !important;
+
+/* 1. Chưa nhập điểm / mức đạt: Nền hồng mận nổi bật + viền hồng đứt nét cảnh báo */
+.custom-grade-table input.custom-select-grade.pcnl-state-empty,
+.custom-grade-table input.input-diem-so.pcnl-state-empty {
+    background-color: rgba(194, 62, 115, 0.14) !important;
+    border: 2px dashed #C23E73 !important;
+    box-shadow: inset 0 0 0 1px rgba(194, 62, 115, 0.12);
 }
 
-/* 2. Đã nhập mức đạt nhưng chưa có nhận xét: Xanh slate nhạt (--bg-surface-hover) */
-.custom-grade-table input.custom-select-grade.pcnl-state-no-nx {
-    background-color: var(--bg-surface-hover) !important;
-    border: 1px solid #9FB1CE !important;
+/* 2. Đã nhập điểm / mức đạt nhưng CHƯA có nhận xét: Tô nền xanh dương rõ nét */
+.custom-grade-table input.custom-select-grade.pcnl-state-no-nx,
+.custom-grade-table input.input-diem-so.pcnl-state-no-nx {
+    background-color: #DBEAFE !important;
+    border: 1.5px solid #3B82F6 !important;
+    color: #1E3A8A !important;
 }
 
-/* 3. Đã nhập đủ cả mức đạt và nhận xét: Nền trắng chuẩn */
-.custom-grade-table input.custom-select-grade.pcnl-state-complete {
+.custom-grade-table textarea.input-nx.pcnl-state-no-nx,
+.custom-grade-table .pcnl-summary-box.pcnl-state-no-nx {
+    background-color: #EFF6FF !important;
+    border: 1.5px dashed #3B82F6 !important;
+}
+
+/* 3. Đã nhập đủ cả điểm và nhận xét: Nền trắng chuẩn */
+.custom-grade-table input.custom-select-grade.pcnl-state-complete,
+.custom-grade-table input.input-diem-so.pcnl-state-complete,
+.custom-grade-table textarea.input-nx.pcnl-state-complete,
+.custom-grade-table .pcnl-summary-box.pcnl-state-complete {
     background-color: var(--input-bg) !important;
     border: 1px solid var(--input-border) !important;
 }
 
-/* Dark Mode cho 3 trạng thái trên */
-[data-bs-theme="dark"] .custom-grade-table input.custom-select-grade.pcnl-state-empty {
-    background-color: rgba(134, 57, 110, 0.24) !important;
-    border: 1.5px dashed rgba(226, 106, 153, 0.55) !important;
+/* Chế độ Dark Mode cho 3 trạng thái cảnh báo */
+[data-bs-theme="dark"] .custom-grade-table input.custom-select-grade.pcnl-state-empty,
+[data-bs-theme="dark"] .custom-grade-table input.input-diem-so.pcnl-state-empty {
+    background-color: rgba(226, 106, 153, 0.24) !important;
+    border: 2px dashed #F472B6 !important;
+    box-shadow: inset 0 0 0 1px rgba(244, 114, 182, 0.18);
 }
 
-[data-bs-theme="dark"] .custom-grade-table input.custom-select-grade.pcnl-state-no-nx {
-    background-color: var(--bg-surface-alt) !important;
-    border: 1px solid var(--border-strong) !important;
+[data-bs-theme="dark"] .custom-grade-table input.custom-select-grade.pcnl-state-no-nx,
+[data-bs-theme="dark"] .custom-grade-table input.input-diem-so.pcnl-state-no-nx {
+    background-color: rgba(56, 189, 248, 0.24) !important;
+    border: 1.5px solid #38BDF8 !important;
+    color: #E0F2FE !important;
 }
 
-[data-bs-theme="dark"] .custom-grade-table input.custom-select-grade.pcnl-state-complete {
+[data-bs-theme="dark"] .custom-grade-table textarea.input-nx.pcnl-state-no-nx,
+[data-bs-theme="dark"] .custom-grade-table .pcnl-summary-box.pcnl-state-no-nx {
+    background-color: rgba(56, 189, 248, 0.14) !important;
+    border: 1.5px dashed #38BDF8 !important;
+}
+
+[data-bs-theme="dark"] .custom-grade-table input.custom-select-grade.pcnl-state-complete,
+[data-bs-theme="dark"] .custom-grade-table input.input-diem-so.pcnl-state-complete,
+[data-bs-theme="dark"] .custom-grade-table textarea.input-nx.pcnl-state-complete,
+[data-bs-theme="dark"] .custom-grade-table .pcnl-summary-box.pcnl-state-complete {
     background-color: var(--input-bg) !important;
     border: 1px solid var(--input-border) !important;
 }

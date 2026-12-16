@@ -4,7 +4,6 @@ document.addEventListener("DOMContentLoaded", function () {
     const selectDotNhap = document.getElementById('selectDotNhap');
 
     const pageType = document.getElementById('pageType').value;
-    // const baseUrl = document.getElementById('baseUrlCurrent')?.value || '../../';
     const ajaxGradeUrl = '../ajax_grade.php';
     const bangDiemCard = document.getElementById('bangDiemCard');
     const thead = document.querySelector('#gradeTable thead');
@@ -18,6 +17,8 @@ document.addEventListener("DOMContentLoaded", function () {
     let currentLop = selectLop.value;
     let currentMon = '';
     let currentMonName = '';
+    let currentSchoolName = 'TRƯỜNG TIỂU HỌC';
+    let dsMonHoc = [];
     let dsHocSinh = [];
     let daChotLop = false;
     let hinhThucMonHienTai = '';
@@ -56,7 +57,7 @@ document.addEventListener("DOMContentLoaded", function () {
         let detailHtml = '';
         if (Array.isArray(detailItems) && detailItems.length > 0) {
             const lis = detailItems.map(item => `<li>${escapeHtml(item)}</li>`).join('');
-            detailHtml = `<ul class="mb-0 mt-2 ps-3 small" style="max-height: 170px; overflow-y: auto;">${lis}</ul>`;
+            detailHtml = `<ul class="mb-0 mt-2 ps-3 small" style="max-height: 240px; overflow-y: auto;">${lis}</ul>`;
         }
 
         alertBox.className = `alert ${alertCls} alert-dismissible fade show rounded-3 shadow-sm mb-4`;
@@ -139,13 +140,128 @@ document.addEventListener("DOMContentLoaded", function () {
         ];
     }
 
+    // =========================================================================
+    // CẬP NHẬT TRẠNG THÁI MÀU CẢNH BÁO CHO CÁC Ô NHẬP ĐIỂM / MỨC ĐẠT & NHẬN XÉT
+    // =========================================================================
+    function applyCellStateClass(el, state) {
+        if (!el) return;
+        el.classList.remove('pcnl-state-empty', 'pcnl-state-no-nx', 'pcnl-state-complete');
+        if (state) el.classList.add(state);
+    }
+
+    function updateRowVisualStates(tr) {
+        if (!tr) return;
+
+        if (pageType === 'subject') {
+            const inpMdGk = tr.querySelector('input[data-field="muc_dat_gk"]');
+            const txtNxGk = tr.querySelector('textarea[data-field="nx_gk"]');
+            if (inpMdGk) {
+                const hasMdGk = inpMdGk.value.trim() !== '';
+                const hasNxGk = txtNxGk ? txtNxGk.value.trim() !== '' : false;
+                if (!hasMdGk) {
+                    applyCellStateClass(inpMdGk, 'pcnl-state-empty');
+                    applyCellStateClass(txtNxGk, 'pcnl-state-complete');
+                } else if (!hasNxGk) {
+                    applyCellStateClass(inpMdGk, 'pcnl-state-no-nx');
+                    applyCellStateClass(txtNxGk, 'pcnl-state-no-nx');
+                } else {
+                    applyCellStateClass(inpMdGk, 'pcnl-state-complete');
+                    applyCellStateClass(txtNxGk, 'pcnl-state-complete');
+                }
+            }
+
+            const inpMdCk = tr.querySelector('input[data-field="muc_dat_ck"]');
+            const inpDiemCk = tr.querySelector('input[data-field="diem_ck"]');
+            const txtNxCk = tr.querySelector('textarea[data-field="nx_ck"]');
+
+            if (inpMdCk || inpDiemCk) {
+                const hasMdCk = inpMdCk ? inpMdCk.value.trim() !== '' : true;
+                const hasDiemCk = inpDiemCk ? inpDiemCk.value.trim() !== '' : true;
+                const hasNxCk = txtNxCk ? txtNxCk.value.trim() !== '' : false;
+
+                if (inpMdCk) {
+                    if (!hasMdCk) applyCellStateClass(inpMdCk, 'pcnl-state-empty');
+                    else if (!hasNxCk) applyCellStateClass(inpMdCk, 'pcnl-state-no-nx');
+                    else applyCellStateClass(inpMdCk, 'pcnl-state-complete');
+                }
+
+                if (inpDiemCk) {
+                    if (!hasDiemCk) applyCellStateClass(inpDiemCk, 'pcnl-state-empty');
+                    else if (!hasNxCk) applyCellStateClass(inpDiemCk, 'pcnl-state-no-nx');
+                    else applyCellStateClass(inpDiemCk, 'pcnl-state-complete');
+                }
+
+                const hasAnyCkScore = (inpMdCk && inpMdCk.value.trim() !== '') || (inpDiemCk && inpDiemCk.value.trim() !== '');
+                if (txtNxCk) {
+                    if (hasAnyCkScore && !hasNxCk) applyCellStateClass(txtNxCk, 'pcnl-state-no-nx');
+                    else applyCellStateClass(txtNxCk, 'pcnl-state-complete');
+                }
+            }
+        } else if (isPcnlPage()) {
+            const criteria = getCriteriaList();
+            ['gk', 'ck'].forEach(prefix => {
+                const stageName = prefix === 'gk' ? 'giua_ky' : 'cuoi_ky';
+                const summaryBox = tr.querySelector(`.pcnl-summary-box[data-summary="${stageName}"]`);
+                let hasAnyGrade = false;
+                let hasMissingNx = false;
+
+                criteria.forEach(c => {
+                    const gradeInp = tr.querySelector(`input[data-field="${prefix}_${c.ma_pcnl}"]`);
+                    const nxHidden = tr.querySelector(`input[data-field="nx_${prefix}_${c.ma_pcnl}"]`);
+                    if (!gradeInp) return;
+
+                    const hasGrade = gradeInp.value.trim() !== '';
+                    const hasNx = nxHidden ? nxHidden.value.trim() !== '' : false;
+
+                    if (!hasGrade) {
+                        applyCellStateClass(gradeInp, 'pcnl-state-empty');
+                    } else {
+                        hasAnyGrade = true;
+                        if (!hasNx) {
+                            applyCellStateClass(gradeInp, 'pcnl-state-no-nx');
+                            hasMissingNx = true;
+                        } else {
+                            applyCellStateClass(gradeInp, 'pcnl-state-complete');
+                        }
+                    }
+                });
+
+                if (summaryBox) {
+                    if (hasAnyGrade && hasMissingNx) applyCellStateClass(summaryBox, 'pcnl-state-no-nx');
+                    else applyCellStateClass(summaryBox, 'pcnl-state-complete');
+                }
+            });
+        }
+    }
+
+    function updateAllVisualStates() {
+        if (!tbody) return;
+        tbody.querySelectorAll('tr').forEach(updateRowVisualStates);
+    }
+
     function escapeHtml(str) {
         return String(str ?? '').replace(/[&<>"']/g, m => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         })[m]);
     }
 
-    // Khởi tạo module Gợi ý & Kho nhận xét (grade_suggestion.js)
+    function normalizeCompareText(str) {
+        return String(str ?? '')
+            .trim()
+            .replace(/\s+/g, ' ')
+            .toLowerCase();
+    }
+
+    function checkSubjectCanScore(hinhThuc, lopVal) {
+        if (!lopVal || !hinhThuc) return false;
+        const khoi = parseInt(String(lopVal).split('_')[0], 10);
+        const ht = String(hinhThuc).trim();
+        if (ht === 'diem_va_chu' || ht === 'Điểm số & Nhận xét') return true;
+        if (ht === 'diem_va_chu_tu_k3' && khoi >= 3) return true;
+        if (ht === 'diem_va_chu_tu_k4' && khoi >= 4) return true;
+        return false;
+    }
+
     const sugMod = window.GradeSuggestionModule;
     if (sugMod) {
         sugMod.init({
@@ -252,7 +368,12 @@ document.addEventListener("DOMContentLoaded", function () {
         else loadDanhSach();
     });
 
-    groupHocKy.forEach(btn => btn.addEventListener('change', () => { hideAlert(); updateStepperLinks(); loadDanhSach(); }));
+    groupHocKy.forEach(btn => btn.addEventListener('change', () => {
+        hideAlert();
+        updateStepperLinks();
+        if (pageType === 'subject') loadMonHocTabs();
+        else loadDanhSach();
+    }));
     selectDotNhap.addEventListener('change', () => { hideAlert(); updateStepperLinks(); loadDanhSach(); });
 
     if (currentLop) {
@@ -287,11 +408,15 @@ document.addEventListener("DOMContentLoaded", function () {
             })
             .then(res => {
                 monHocTabs.innerHTML = '';
-                if (res.status === 'success' && res.data.length > 0) {
-                    res.data.forEach((mon, idx) => {
+                dsMonHoc = (res.status === 'success' && Array.isArray(res.data)) ? res.data : [];
+                if (dsMonHoc.length > 0) {
+                    const keepIdx = dsMonHoc.findIndex(m => String(m.ma_mon) === String(currentMon));
+                    const activeIdx = keepIdx !== -1 ? keepIdx : 0;
+
+                    dsMonHoc.forEach((mon, idx) => {
                         const li = document.createElement('li');
                         li.className = 'nav-item';
-                        li.innerHTML = `<a class="nav-link ${idx === 0 ? 'active' : ''}" data-mon="${mon.ma_mon}">${mon.ten_mon}</a>`;
+                        li.innerHTML = `<a class="nav-link ${idx === activeIdx ? 'active' : ''}" data-mon="${mon.ma_mon}">${mon.ten_mon}</a>`;
                         monHocTabs.appendChild(li);
 
                         li.querySelector('a').addEventListener('click', function () {
@@ -304,11 +429,14 @@ document.addEventListener("DOMContentLoaded", function () {
                             loadDanhSach();
                         });
                     });
-                    currentMon = res.data[0].ma_mon;
-                    currentMonName = res.data[0].ten_mon;
-                    hinhThucMonHienTai = res.data[0].hinh_thuc_danh_gia;
+                    currentMon = dsMonHoc[activeIdx].ma_mon;
+                    currentMonName = dsMonHoc[activeIdx].ten_mon;
+                    hinhThucMonHienTai = dsMonHoc[activeIdx].hinh_thuc_danh_gia;
                     loadDanhSach();
                 } else {
+                    currentMon = '';
+                    currentMonName = '';
+                    hinhThucMonHienTai = '';
                     monHocTabs.innerHTML = `<li class="nav-item"><span class="nav-link py-3 text-danger">${res.message || 'Không có môn học'}</span></li>`;
                     bangDiemCard.classList.add('d-none');
                 }
@@ -318,10 +446,11 @@ document.addEventListener("DOMContentLoaded", function () {
             });
     }
 
-    function loadDanhSach() {
+    function loadDanhSach(keepCurrentAlert = false) {
         if (!currentLop) return;
         if (pageType === 'subject' && !currentMon) return;
 
+        if (!keepCurrentAlert) hideAlert();
         if (sugMod) sugMod.hideAll();
         bangDiemCard.classList.remove('d-none');
         tbody.innerHTML = '<tr><td colspan="25" class="text-center py-4 text-muted">Đang tải dữ liệu...</td></tr>';
@@ -350,6 +479,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (res.status === 'success') {
                     dsHocSinh = res.data;
                     daChotLop = Boolean(res.da_chot_lop);
+                    if (res.ten_truong) currentSchoolName = res.ten_truong;
                     suggestionPool = res.suggestions || {};
                     if (res.criteria) criteriaMeta = res.criteria;
                     updateLockBannerAndControls();
@@ -396,6 +526,9 @@ document.addEventListener("DOMContentLoaded", function () {
             if (input.disabled) return;
 
             const triggerGradeCheck = () => {
+                const tr = input.closest('tr');
+                if (tr) updateRowVisualStates(tr);
+
                 if (!sugMod) return;
                 const field = input.getAttribute('data-field') || '';
                 const hsId = input.getAttribute('data-hs');
@@ -455,6 +588,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (e.key === 'Enter') {
                     e.preventDefault();
                     this.value = formatRoundedScore(this.value);
+                    updateRowVisualStates(this.closest('tr'));
                     this.blur();
                     return;
                 }
@@ -486,22 +620,27 @@ document.addEventListener("DOMContentLoaded", function () {
                     }
                 }
                 if (this.value !== result) this.value = result;
+                updateRowVisualStates(this.closest('tr'));
             });
 
             input.addEventListener('blur', function () {
                 this.value = formatRoundedScore(this.value);
+                updateRowVisualStates(this.closest('tr'));
+            });
+        });
+
+        document.querySelectorAll('textarea.input-nx').forEach(ta => {
+            ta.addEventListener('input', function () {
+                updateRowVisualStates(this.closest('tr'));
+            });
+            ta.addEventListener('change', function () {
+                updateRowVisualStates(this.closest('tr'));
             });
         });
     }
 
     function canNhapDiem() {
-        if (!currentLop || !hinhThucMonHienTai) return false;
-        const khoi = parseInt(currentLop.split('_')[0]);
-        const ht = String(hinhThucMonHienTai).trim();
-        if (ht === 'diem_va_chu' || ht === 'Điểm số & Nhận xét') return true;
-        if (ht === 'diem_va_chu_tu_k3' && khoi >= 3) return true;
-        if (ht === 'diem_va_chu_tu_k4' && khoi >= 4) return true;
-        return false;
+        return checkSubjectCanScore(hinhThucMonHienTai, currentLop);
     }
 
     function renderTable() {
@@ -644,34 +783,71 @@ document.addEventListener("DOMContentLoaded", function () {
             sugMod.attachSubjectSuggestionEvents();
         }
         bindAutoResizeToContainer(tbody);
+        updateAllVisualStates();
     }
 
-    // ==========================================
-    // CHUẨN HÓA & EXPORT / IMPORT EXCEL & LƯU ĐIỂM (GIỮ NGUYÊN LOGIC CŨ)
-    // ==========================================
-    function normalizeMucDatImport(rawVal, type) {
-        if (rawVal === undefined || rawVal === null) return '';
-        let s = String(rawVal).trim().toLowerCase()
+    // =========================================================================
+    // KIỂM TRA & CHUẨN HÓA KHI IMPORT EXCEL:
+    // - Ô đúng: chuẩn hóa và đưa vào dữ liệu import bình thường
+    // - Ô sai: bỏ trống (value = '') và trả về mô tả lỗi cụ thể + hướng giải quyết
+    // =========================================================================
+    function validateAndParseMucDatImport(rawVal, type, excelRowNum, colLabel, studentName) {
+        if (rawVal === undefined || rawVal === null || String(rawVal).trim() === '') {
+            return { valid: true, value: '' };
+        }
+        const rawDisplay = String(rawVal).trim();
+        const s = rawDisplay.toLowerCase()
             .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
             .replace(/đ/g, 'd')
             .replace(/\s+/g, ' ');
-        if (!s) return '';
 
         if (type === 'subject') {
-            if (['1', 't', 'tot'].includes(s)) return 'T';
-            if (['2', 'h', 'd', 'dat', 'hoan thanh'].includes(s)) return 'H';
-            if (['3', 'c', 'can co gang', 'ccg'].includes(s)) return 'C';
-            return '';
+            if (['1', 't', 'tot'].includes(s)) return { valid: true, value: 'T' };
+            if (['2', 'h', 'd', 'dat', 'hoan thanh'].includes(s)) return { valid: true, value: 'H' };
+            if (['3', 'c', 'can co gang', 'ccg'].includes(s)) return { valid: true, value: 'C' };
+            return {
+                valid: false,
+                value: '',
+                error: `Dòng ${excelRowNum} (${studentName}) - Cột "${colLabel}": Giá trị "${rawDisplay}" sai định dạng nên hệ thống đã bỏ trống ô này. Hướng giải quyết: Chỉ nhập T (hoặc 1, Tốt), H (hoặc 2, Hoàn thành), C (hoặc 3, Chưa hoàn thành).`
+            };
         } else {
-            if (['1', 't', 'tot'].includes(s)) return 'T';
-            if (['2', 'd', 'dat'].includes(s)) return 'Đ';
-            if (['3', 'c', 'can co gang', 'ccg'].includes(s)) return 'C';
-            return '';
+            if (['1', 't', 'tot'].includes(s)) return { valid: true, value: 'T' };
+            if (['2', 'd', 'dat'].includes(s)) return { valid: true, value: 'Đ' };
+            if (['3', 'c', 'can co gang', 'ccg'].includes(s)) return { valid: true, value: 'C' };
+            const matLabel = (type === 'quality') ? 'phẩm chất' : 'năng lực';
+            return {
+                valid: false,
+                value: '',
+                error: `Dòng ${excelRowNum} (${studentName}) - Cột "${colLabel}": Giá trị "${rawDisplay}" sai định dạng mức đạt ${matLabel} nên hệ thống đã bỏ trống ô này. Hướng giải quyết: Chỉ nhập T (hoặc 1, Tốt), Đ (hoặc 2, Đạt), C (hoặc 3, Cần cố gắng).`
+            };
         }
     }
 
-    function normalizeDiemImport(rawVal) {
-        return formatRoundedScore(rawVal);
+    function validateAndParseDiemImport(rawVal, excelRowNum, colLabel, studentName) {
+        if (rawVal === undefined || rawVal === null || String(rawVal).trim() === '') {
+            return { valid: true, value: '' };
+        }
+        const rawDisplay = String(rawVal).trim();
+        const normalized = rawDisplay.replace(/,/g, '.');
+
+        if (!/^-?\d+(\.\d+)?$/.test(normalized)) {
+            return {
+                valid: false,
+                value: '',
+                error: `Dòng ${excelRowNum} (${studentName}) - Cột "${colLabel}": Điểm "${rawDisplay}" sai định dạng (chứa chữ hoặc ký tự không hợp lệ) nên hệ thống đã bỏ trống ô này. Hướng giải quyết: Nhập số hợp lệ từ 0 đến 10 (ví dụ: 8, 8.5, 10).`
+            };
+        }
+
+        const num = parseFloat(normalized);
+        if (isNaN(num) || num < 0 || num > 10) {
+            return {
+                valid: false,
+                value: '',
+                error: `Dòng ${excelRowNum} (${studentName}) - Cột "${colLabel}": Điểm "${rawDisplay}" nằm ngoài thang điểm 0–10 nên hệ thống đã bỏ trống ô này. Hướng giải quyết: Nhập lại điểm trong khoảng từ 0 đến 10 (nếu gõ thiếu dấu thập phân như 85 thì sửa thành 8.5).`
+            };
+        }
+
+        return { valid: true, value: String(Math.round(num)) };
     }
 
     function parseBulletComments(rawText, criteriaCount) {
@@ -686,6 +862,28 @@ document.addEventListener("DOMContentLoaded", function () {
         return lines.slice(0, criteriaCount).map(l => l.replace(/^[-•–—]\s*/, '').trim());
     }
 
+    function buildExpectedExcelHeaders(dot, criteria) {
+        const expected = ["STT", "Mã HS", "Họ", "Tên"];
+        if (pageType === 'subject') {
+            if (dot === 'all' || dot === 'giua_ky') expected.push("Mức đạt GK", "Nhận xét GK");
+            if (dot === 'all' || dot === 'cuoi_ky') {
+                expected.push("Mức đạt CK");
+                if (canNhapDiem()) expected.push("Điểm CK");
+                expected.push("Nhận xét CK");
+            }
+        } else {
+            if (dot === 'all' || dot === 'giua_ky') {
+                criteria.forEach(c => expected.push(`GK_${c.ten_pcnl}`));
+                expected.push("Nhận xét GK");
+            }
+            if (dot === 'all' || dot === 'cuoi_ky') {
+                criteria.forEach(c => expected.push(`CK_${c.ten_pcnl}`));
+                expected.push("Nhận xét CK");
+            }
+        }
+        return expected;
+    }
+
     btnExport.addEventListener('click', function () {
         hideAlert();
         if (typeof XLSX === 'undefined' || dsHocSinh.length === 0) {
@@ -694,36 +892,31 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         let dot = selectDotNhap.value;
+        let tenTruong = (currentSchoolName || 'TRƯỜNG TIỂU HỌC').trim().toUpperCase();
         let tenLop = selectLop.options[selectLop.selectedIndex].text.trim();
         let tenHK = document.querySelector('input[name="btnHocKy"]:checked').nextElementSibling.innerText.trim();
         let dotName = selectDotNhap.options[selectDotNhap.selectedIndex].text.trim();
         let matName = pageType === 'subject' ? "Môn học & HĐGD" : (pageType === 'quality' ? "Phẩm chất chủ yếu" : "Năng lực cốt lõi");
-        let monName = pageType === 'subject' ? document.querySelector('.custom-tabs .nav-link.active').innerText.trim() : "";
+        let monName = pageType === 'subject' ? (document.querySelector('.custom-tabs .nav-link.active')?.innerText.trim() || currentMonName) : "";
+
+        const criteria = isPcnlPage() ? getCriteriaList() : [];
+        let headers = buildExpectedExcelHeaders(dot, criteria);
+        const totalCols = headers.length;
+        const lastColIdx = Math.max(totalCols - 1, 6);
+
+        const padRow = (arr) => {
+            const out = arr.slice();
+            while (out.length <= lastColIdx) out.push("");
+            return out;
+        };
 
         let excelData = [
-            ["TRƯỜNG:", "TRƯỜNG TIỂU HỌC", "", "", "", "", ""],
-            ["LỚP:", tenLop, "HỌC KỲ:", tenHK, "ĐỢT:", dotName, ""],
-            ["MẶT ĐÁNH GIÁ:", matName, pageType === 'subject' ? "MÔN:" : "", pageType === 'subject' ? monName : "", "", "", ""],
-            ["BẢNG ĐIỂM", "", "", "", "", "", ""]
+            padRow([tenTruong]),
+            padRow([tenLop, "", "HỌC KỲ:", tenHK, "ĐỢT:", dotName]),
+            padRow(["MẶT ĐÁNH GIÁ:", matName, pageType === 'subject' ? "MÔN:" : "", pageType === 'subject' ? monName : ""]),
+            padRow(["BẢNG ĐIỂM"]),
+            headers
         ];
-
-        let headers = ["STT", "Mã HS", "Họ", "Tên"];
-        const criteria = isPcnlPage() ? getCriteriaList() : [];
-
-        if (pageType === 'subject') {
-            if (dot === 'all' || dot === 'giua_ky') headers.push("Mức đạt GK", "Nhận xét GK");
-            if (dot === 'all' || dot === 'cuoi_ky') headers.push("Mức đạt CK", "Điểm CK", "Nhận xét CK");
-        } else {
-            if (dot === 'all' || dot === 'giua_ky') {
-                criteria.forEach(c => headers.push(`GK_${c.ten_pcnl}`));
-                headers.push("Nhận xét GK");
-            }
-            if (dot === 'all' || dot === 'cuoi_ky') {
-                criteria.forEach(c => headers.push(`CK_${c.ten_pcnl}`));
-                headers.push("Nhận xét CK");
-            }
-        }
-        excelData.push(headers);
 
         const rows = tbody.querySelectorAll('tr');
         rows.forEach((tr, index) => {
@@ -764,10 +957,43 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
         const ws = XLSX.utils.aoa_to_sheet(excelData);
-        ws['!cols'] = [{ wpx: 40 }, { wpx: 95 }, { wpx: 120 }, { wpx: 70 }];
+
+        const merges = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: lastColIdx } },
+            { s: { r: 1, c: 0 }, e: { r: 1, c: 1 } },
+            { s: { r: 3, c: 0 }, e: { r: 3, c: lastColIdx } }
+        ];
+        if (pageType === 'subject') {
+            if (lastColIdx >= 3) {
+                merges.push({ s: { r: 2, c: 3 }, e: { r: 2, c: lastColIdx } });
+            }
+        } else {
+            if (lastColIdx >= 1) {
+                merges.push({ s: { r: 2, c: 1 }, e: { r: 2, c: lastColIdx } });
+            }
+        }
+        ws['!merges'] = merges;
+
+        const colsWidth = [
+            { wch: 16 },
+            { wch: 16 },
+            { wch: 22 },
+            { wch: 16 }
+        ];
+        for (let c = 4; c < totalCols; c++) {
+            const hLabel = String(headers[c] || '');
+            if (hLabel.toLowerCase().includes('nhận xét')) {
+                colsWidth.push({ wch: 36 });
+            } else {
+                colsWidth.push({ wch: Math.max(15, hLabel.length + 4) });
+            }
+        }
+        ws['!cols'] = colsWidth;
+
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "BangDiem");
-        XLSX.writeFile(wb, `BangDiem_${tenLop.replace(/\s+/g, '_')}_${matName.replace(/\s+/g, '')}.xlsx`);
+        const safeMonSuffix = (pageType === 'subject' && monName) ? `_${monName.replace(/\s+/g, '_')}` : '';
+        XLSX.writeFile(wb, `BangDiem_${tenLop.replace(/\s+/g, '_')}_${matName.replace(/\s+/g, '')}${safeMonSuffix}.xlsx`);
     });
 
     // ==========================================
@@ -780,7 +1006,13 @@ document.addEventListener("DOMContentLoaded", function () {
             if (!file) return;
 
             if (typeof XLSX === 'undefined') {
-                showAlert('danger', 'Chưa tải được thư viện đọc file Excel!');
+                showAlert('danger', 'Chưa tải được thư viện đọc file Excel! Hướng giải quyết: Kiểm tra kết nối mạng và tải lại trang.');
+                this.value = '';
+                return;
+            }
+
+            if (!currentLop || dsHocSinh.length === 0) {
+                showAlert('warning', 'Vui lòng chọn lớp có danh sách học sinh trước khi nhập dữ liệu!');
                 this.value = '';
                 return;
             }
@@ -797,41 +1029,231 @@ document.addEventListener("DOMContentLoaded", function () {
                         r.some(cell => String(cell).trim().toLowerCase() === 'mã hs')
                     );
                     if (headerIdx === -1) {
-                        showAlert('danger', 'File Excel không đúng định dạng (không tìm thấy cột "Mã HS")!');
+                        showAlert(
+                            'danger',
+                            'File Excel không đúng định dạng biểu mẫu (không tìm thấy cột "Mã HS")!',
+                            0,
+                            ['Hướng giải quyết: Nhấn nút "Xuất dữ liệu" / "Xuất Excel" trên hệ thống để tải file mẫu chuẩn, điền điểm vào file đó rồi nhập lại.']
+                        );
                         return;
                     }
 
-                    const headers = rows[headerIdx].map(h => String(h).trim());
-                    const idxMaHs = headers.findIndex(h => h.toLowerCase() === 'mã hs');
+                    const metaErrors = [];
+                    const expectedTruong = normalizeCompareText(currentSchoolName || 'TRƯỜNG TIỂU HỌC');
+                    const expectedLop = normalizeCompareText(selectLop.options[selectLop.selectedIndex]?.text || '');
+                    const expectedHK = normalizeCompareText(document.querySelector('input[name="btnHocKy"]:checked')?.nextElementSibling?.innerText || '');
+                    const expectedDot = normalizeCompareText(selectDotNhap.options[selectDotNhap.selectedIndex]?.text || '');
+                    const expectedMat = normalizeCompareText(
+                        pageType === 'subject' ? "Môn học & HĐGD" : (pageType === 'quality' ? "Phẩm chất chủ yếu" : "Năng lực cốt lõi")
+                    );
+
+                    const row0 = rows[0] || [];
+                    const row1 = rows[1] || [];
+                    const row2 = rows[2] || [];
+
+                    const fileTruong = String(row0[0] ?? '').trim();
+                    const fileLop = String(row1[0] ?? '').trim();
+
+                    if (normalizeCompareText(fileTruong) !== expectedTruong) {
+                        metaErrors.push(`Tên trường trong file ("${fileTruong}") không khớp với trường hiện tại ("${currentSchoolName}"). Hướng giải quyết: Dùng đúng file Excel được xuất từ trường "${currentSchoolName}".`);
+                    }
+                    if (normalizeCompareText(fileLop) !== expectedLop) {
+                        metaErrors.push(`Lớp trong file ("${fileLop}") không khớp với lớp đang chọn ("${selectLop.options[selectLop.selectedIndex]?.text.trim()}"). Hướng giải quyết: Chọn đúng lớp trên bộ lọc hoặc chọn đúng file Excel của lớp này.`);
+                    }
+                    if (normalizeCompareText(row1[2]) !== 'học kỳ:' || normalizeCompareText(row1[3]) !== expectedHK) {
+                        metaErrors.push(`Học kỳ trong file ("${String(row1[3] ?? '').trim()}") không khớp với học kỳ đang chọn ("${document.querySelector('input[name="btnHocKy"]:checked')?.nextElementSibling?.innerText.trim()}"). Hướng giải quyết: Chuyển bộ lọc sang đúng Học kỳ của file Excel.`);
+                    }
+                    if (normalizeCompareText(row1[4]) !== 'đợt:' || normalizeCompareText(row1[5]) !== expectedDot) {
+                        metaErrors.push(`Đợt nhập điểm trong file ("${String(row1[5] ?? '').trim()}") không khớp với đợt đang chọn ("${selectDotNhap.options[selectDotNhap.selectedIndex]?.text.trim()}"). Hướng giải quyết: Chọn đúng Đợt nhập điểm trên bộ lọc khớp với ô F2 của file.`);
+                    }
+                    if (normalizeCompareText(row2[0]) !== 'mặt đánh giá:' || normalizeCompareText(row2[1]) !== expectedMat) {
+                        metaErrors.push(`Mặt đánh giá trong file ("${String(row2[1] ?? '').trim()}") không khớp với trang hiện tại. Hướng giải quyết: Chuyển sang đúng mục đánh giá tương ứng trên thanh luồng nhập điểm.`);
+                    }
+
+                    let targetMonCode = currentMon;
+                    let targetMonName = currentMonName;
+                    let targetMonHinhThuc = hinhThucMonHienTai;
+
+                    if (pageType === 'subject') {
+                        if (normalizeCompareText(row2[2]) !== 'môn:') {
+                            metaErrors.push('Thiếu nhãn "MÔN:" tại ô C3 trong file Excel. Hướng giải quyết: Không chỉnh sửa 4 dòng tiêu đề đầu tiên của file mẫu.');
+                        } else {
+                            const fileMonRaw = String(row2[3] ?? '').trim();
+                            if (!fileMonRaw) {
+                                metaErrors.push('Ô tên môn (D3) trong file Excel đang bị để trống. Hướng giải quyết: Điền đúng tên môn học hoặc xuất lại file mẫu từ hệ thống.');
+                            } else {
+                                const matchedMon = dsMonHoc.find(m => normalizeCompareText(m.ten_mon) === normalizeCompareText(fileMonRaw));
+                                if (!matchedMon) {
+                                    metaErrors.push(`Môn "${fileMonRaw}" không thuộc danh sách môn học bạn được phân công giảng dạy ở lớp và học kỳ này. Hướng giải quyết: Kiểm tra lại tên môn tại ô D3 hoặc chọn đúng lớp được phân công.`);
+                                } else {
+                                    targetMonCode = matchedMon.ma_mon;
+                                    targetMonName = matchedMon.ten_mon;
+                                    targetMonHinhThuc = matchedMon.hinh_thuc_danh_gia;
+                                }
+                            }
+                        }
+                    }
+
+                    if (metaErrors.length > 0) {
+                        showAlert('danger', 'Không thể nhập dữ liệu do thông tin tiêu đề file Excel không khớp:', 0, metaErrors);
+                        return;
+                    }
+
                     const dot = selectDotNhap.value;
                     const criteria = isPcnlPage() ? getCriteriaList() : [];
+                    const rawHeaders = rows[headerIdx].map(h => String(h).trim());
+                    while (rawHeaders.length > 0 && rawHeaders[rawHeaders.length - 1] === '') {
+                        rawHeaders.pop();
+                    }
+
+                    const expectedHeaders = buildExpectedExcelHeaders(dot, criteria);
+                    if (pageType === 'subject') {
+                        const targetCanScore = checkSubjectCanScore(targetMonHinhThuc, currentLop);
+                        const fileHasScoreCol = rawHeaders.some(h => normalizeCompareText(h) === 'điểm ck');
+
+                        if (fileHasScoreCol && !targetCanScore) {
+                            showAlert(
+                                'danger',
+                                `Môn "${targetMonName}" chỉ đánh giá bằng nhận xét (không có điểm số), không khớp với file Excel đang có cột "Điểm CK"!`,
+                                0,
+                                [`Hướng giải quyết: Xuất lại file mẫu mới của môn "${targetMonName}" và không tự thêm cột "Điểm CK".`]
+                            );
+                            return;
+                        }
+                        if (!fileHasScoreCol && targetCanScore && (dot === 'all' || dot === 'cuoi_ky')) {
+                            showAlert(
+                                'danger',
+                                `Môn "${targetMonName}" bắt buộc có cột "Điểm CK" ở cuối kỳ, không khớp với file Excel chỉ có nhận xét!`,
+                                0,
+                                [`Hướng giải quyết: Xuất lại file mẫu của môn "${targetMonName}" để có đầy đủ cột "Điểm CK".`]
+                            );
+                            return;
+                        }
+                    }
+
+                    const headerMismatch =
+                        rawHeaders.length !== expectedHeaders.length ||
+                        expectedHeaders.some((expCol, idx) => normalizeCompareText(rawHeaders[idx]) !== normalizeCompareText(expCol));
+
+                    if (headerMismatch) {
+                        showAlert(
+                            'danger',
+                            'Cấu trúc các cột tiêu đề trong file Excel đã bị thay đổi so với mẫu xuất ra!',
+                            0,
+                            [
+                                `Cột chuẩn yêu cầu: ${expectedHeaders.join(' | ')}`,
+                                `Cột trong file của bạn: ${rawHeaders.join(' | ')}`,
+                                'Hướng giải quyết: Giữ nguyên tên và thứ tự các cột tiêu đề như file mẫu xuất từ hệ thống.'
+                            ]
+                        );
+                        return;
+                    }
+
+                    const idxMaHs = rawHeaders.findIndex(h => h.toLowerCase() === 'mã hs');
+                    const idxHo = rawHeaders.findIndex(h => h.toLowerCase() === 'họ');
+                    const idxTen = rawHeaders.findIndex(h => h.toLowerCase() === 'tên');
+
+                    const studentMap = new Map();
+                    dsHocSinh.forEach(hs => {
+                        studentMap.set(String(hs.ma_hs).trim(), {
+                            ma_hs: String(hs.ma_hs).trim(),
+                            ho: String(hs.ho ?? '').trim(),
+                            ten: String(hs.ten ?? '').trim()
+                        });
+                    });
+
+                    const seenIds = new Set();
+                    const identityErrors = [];
+                    const lockedStudentWarnings = [];
+                    const cellFormatWarnings = [];
                     const importList = [];
 
                     for (let i = headerIdx + 1; i < rows.length; i++) {
                         const r = rows[i];
+                        const isCompletelyEmpty = r.every(cell => String(cell ?? '').trim() === '');
+                        if (isCompletelyEmpty) continue;
+
+                        const excelRowNum = i + 1;
                         const maHs = String(r[idxMaHs] ?? '').trim();
-                        if (!maHs || isStudentLocked(maHs)) continue;
+                        const ho = String(r[idxHo] ?? '').trim();
+                        const ten = String(r[idxTen] ?? '').trim();
+                        const fullNameDisplay = `${ho} ${ten}`.trim() || 'Chưa rõ tên';
 
-                        const item = { ma_hs: maHs };
+                        if (!maHs) {
+                            identityErrors.push(`Dòng ${excelRowNum}: Thiếu Mã HS. Hướng giải quyết: Điền đúng Mã HS của học sinh theo danh sách lớp.`);
+                            continue;
+                        }
+
+                        const dbStudent = studentMap.get(maHs);
+                        if (!dbStudent) {
+                            identityErrors.push(`Dòng ${excelRowNum}: Mã HS "${maHs}" không thuộc danh sách lớp này. Hướng giải quyết: Kiểm tra lại Mã HS hoặc xóa dòng thừa không thuộc lớp.`);
+                            continue;
+                        }
+
+                        if (seenIds.has(maHs)) {
+                            identityErrors.push(`Dòng ${excelRowNum}: Bị trùng lặp Mã HS "${maHs}" (${fullNameDisplay}). Hướng giải quyết: Xóa dòng bị trùng, mỗi học sinh chỉ xuất hiện 1 dòng.`);
+                            continue;
+                        }
+                        seenIds.add(maHs);
+
+                        if (
+                            normalizeCompareText(ho) !== normalizeCompareText(dbStudent.ho) ||
+                            normalizeCompareText(ten) !== normalizeCompareText(dbStudent.ten)
+                        ) {
+                            identityErrors.push(
+                                `Dòng ${excelRowNum}: Mã HS "${maHs}" trên hệ thống là "${dbStudent.ho} ${dbStudent.ten}", không khớp với "${fullNameDisplay}". Hướng giải quyết: Sửa lại Họ và Tên cho đúng với Mã HS "${maHs}".`
+                            );
+                            continue;
+                        }
+
+                        // Học sinh đã ký chốt học bạ: ghi nhận để thông báo rõ ràng và không import dòng này
+                        if (isStudentLocked(maHs)) {
+                            lockedStudentWarnings.push(
+                                `Dòng ${excelRowNum}: Học sinh ${dbStudent.ho} ${dbStudent.ten} (Mã HS: ${maHs}) đã được ký chốt học bạ nên không thể import.`
+                            );
+                            continue;
+                        }
+
+                        // Các ô đúng -> giữ giá trị chuẩn hóa; các ô sai -> bỏ trống ('') và ghi cảnh báo
+                        const item = { ma_hs: maHs, ho: ho, ten: ten };
+
                         if (pageType === 'subject') {
-                            const idxMdGk = headers.indexOf('Mức đạt GK');
-                            const idxNxGk = headers.indexOf('Nhận xét GK');
-                            const idxMdCk = headers.indexOf('Mức đạt CK');
-                            const idxDiemCk = headers.indexOf('Điểm CK');
-                            const idxNxCk = headers.indexOf('Nhận xét CK');
+                            const idxMdGk = rawHeaders.indexOf('Mức đạt GK');
+                            const idxNxGk = rawHeaders.indexOf('Nhận xét GK');
+                            const idxMdCk = rawHeaders.indexOf('Mức đạt CK');
+                            const idxDiemCk = rawHeaders.indexOf('Điểm CK');
+                            const idxNxCk = rawHeaders.indexOf('Nhận xét CK');
 
-                            if (idxMdGk !== -1) item.muc_dat_gk = normalizeMucDatImport(r[idxMdGk], 'subject');
+                            if (idxMdGk !== -1) {
+                                const resMdGk = validateAndParseMucDatImport(r[idxMdGk], 'subject', excelRowNum, 'Mức đạt GK', fullNameDisplay);
+                                if (!resMdGk.valid) cellFormatWarnings.push(resMdGk.error);
+                                item.muc_dat_gk = resMdGk.value;
+                            }
                             if (idxNxGk !== -1) item.nx_gk = String(r[idxNxGk] ?? '').trim();
-                            if (idxMdCk !== -1) item.muc_dat_ck = normalizeMucDatImport(r[idxMdCk], 'subject');
-                            if (idxDiemCk !== -1) item.diem_ck = normalizeDiemImport(r[idxDiemCk]);
+
+                            if (idxMdCk !== -1) {
+                                const resMdCk = validateAndParseMucDatImport(r[idxMdCk], 'subject', excelRowNum, 'Mức đạt CK', fullNameDisplay);
+                                if (!resMdCk.valid) cellFormatWarnings.push(resMdCk.error);
+                                item.muc_dat_ck = resMdCk.value;
+                            }
+                            if (idxDiemCk !== -1) {
+                                const resDiemCk = validateAndParseDiemImport(r[idxDiemCk], excelRowNum, 'Điểm CK', fullNameDisplay);
+                                if (!resDiemCk.valid) cellFormatWarnings.push(resDiemCk.error);
+                                item.diem_ck = resDiemCk.value;
+                            }
                             if (idxNxCk !== -1) item.nx_ck = String(r[idxNxCk] ?? '').trim();
                         } else {
                             if (dot === 'all' || dot === 'giua_ky') {
                                 criteria.forEach(c => {
-                                    const colIdx = headers.indexOf(`GK_${c.ten_pcnl}`);
-                                    if (colIdx !== -1) item[`gk_${c.ma_pcnl}`] = normalizeMucDatImport(r[colIdx], pageType);
+                                    const colLabel = `GK_${c.ten_pcnl}`;
+                                    const colIdx = rawHeaders.indexOf(colLabel);
+                                    if (colIdx !== -1) {
+                                        const resMd = validateAndParseMucDatImport(r[colIdx], pageType, excelRowNum, colLabel, fullNameDisplay);
+                                        if (!resMd.valid) cellFormatWarnings.push(resMd.error);
+                                        item[`gk_${c.ma_pcnl}`] = resMd.value;
+                                    }
                                 });
-                                const idxNxGk = headers.indexOf('Nhận xét GK');
+                                const idxNxGk = rawHeaders.indexOf('Nhận xét GK');
                                 if (idxNxGk !== -1) {
                                     const comments = parseBulletComments(r[idxNxGk], criteria.length);
                                     criteria.forEach((c, idx) => {
@@ -841,10 +1263,15 @@ document.addEventListener("DOMContentLoaded", function () {
                             }
                             if (dot === 'all' || dot === 'cuoi_ky') {
                                 criteria.forEach(c => {
-                                    const colIdx = headers.indexOf(`CK_${c.ten_pcnl}`);
-                                    if (colIdx !== -1) item[`ck_${c.ma_pcnl}`] = normalizeMucDatImport(r[colIdx], pageType);
+                                    const colLabel = `CK_${c.ten_pcnl}`;
+                                    const colIdx = rawHeaders.indexOf(colLabel);
+                                    if (colIdx !== -1) {
+                                        const resMd = validateAndParseMucDatImport(r[colIdx], pageType, excelRowNum, colLabel, fullNameDisplay);
+                                        if (!resMd.valid) cellFormatWarnings.push(resMd.error);
+                                        item[`ck_${c.ma_pcnl}`] = resMd.value;
+                                    }
                                 });
-                                const idxNxCk = headers.indexOf('Nhận xét CK');
+                                const idxNxCk = rawHeaders.indexOf('Nhận xét CK');
                                 if (idxNxCk !== -1) {
                                     const comments = parseBulletComments(r[idxNxCk], criteria.length);
                                     criteria.forEach((c, idx) => {
@@ -853,11 +1280,41 @@ document.addEventListener("DOMContentLoaded", function () {
                                 }
                             }
                         }
+
                         importList.push(item);
                     }
 
+                    if (identityErrors.length > 0) {
+                        showAlert(
+                            'danger',
+                            'Phát hiện sai lệch Mã HS / Họ tên học sinh trong file Excel, vui lòng sửa lại trước khi nhập:',
+                            0,
+                            identityErrors.slice(0, 15)
+                        );
+                        return;
+                    }
+
+                    // Nếu TẤT CẢ học sinh trong file đều đã ký chốt học bạ -> báo lỗi đỏ rõ ràng, không import
                     if (importList.length === 0) {
-                        showAlert('warning', 'Không có dữ liệu hợp lệ để nhập từ file Excel.');
+                        if (lockedStudentWarnings.length > 0) {
+                            const details = [
+                                ...lockedStudentWarnings,
+                                'Hướng giải quyết: Học bạ của các học sinh trên đã được ký chốt khóa sổ. Nếu cần điều chỉnh điểm/nhận xét, vui lòng liên hệ Ban Giám hiệu hoặc Quản trị viên để mở khóa chốt học bạ trước khi nhập lại.'
+                            ];
+                            showAlert(
+                                'danger',
+                                `Không thể nhập dữ liệu! Toàn bộ ${lockedStudentWarnings.length} học sinh trong file Excel đều đã được ký chốt học bạ:`,
+                                0,
+                                details
+                            );
+                        } else {
+                            showAlert(
+                                'warning',
+                                'File Excel không có dòng dữ liệu học sinh nào để nhập!',
+                                0,
+                                ['Hướng giải quyết: Kiểm tra lại file Excel và đảm bảo có ít nhất 1 dòng dữ liệu học sinh bên dưới dòng tiêu đề.']
+                            );
+                        }
                         return;
                     }
 
@@ -868,22 +1325,85 @@ document.addEventListener("DOMContentLoaded", function () {
                     formData.append('namHoc', document.getElementById('namHocCurrent').value);
                     formData.append('hocKy', hk);
                     formData.append('pageType', pageType);
-                    if (pageType === 'subject') formData.append('maMon', currentMon);
+                    formData.append('dotImport', dot);
+                    if (pageType === 'subject') {
+                        formData.append('maMon', targetMonCode);
+                        formData.append('hasScoreColumn', rawHeaders.some(h => normalizeCompareText(h) === 'điểm ck') ? '1' : '0');
+                    }
                     formData.append('importData', JSON.stringify(importList));
 
                     fetch(ajaxGradeUrl, { method: 'POST', body: formData })
                         .then(res => res.json())
                         .then(res => {
                             if (res.status === 'success') {
-                                showAlert('success', res.message || 'Nhập dữ liệu từ Excel thành công!', 4000);
-                                loadDanhSach();
+                                const switchedSubject = (pageType === 'subject' && String(targetMonCode) !== String(currentMon));
+                                if (switchedSubject) {
+                                    currentMon = targetMonCode;
+                                    currentMonName = targetMonName;
+                                    hinhThucMonHienTai = targetMonHinhThuc;
+                                    document.querySelectorAll('.custom-tabs .nav-link').forEach(a => {
+                                        a.classList.toggle('active', String(a.getAttribute('data-mon')) === String(targetMonCode));
+                                    });
+                                }
+
+                                // Gộp danh sách học sinh bị chốt từ phía server (phòng trường hợp vừa có người chốt trong lúc đang mở trang)
+                                const allLockedWarnings = [...lockedStudentWarnings];
+                                if (Array.isArray(res.skipped_locked_students)) {
+                                    res.skipped_locked_students.forEach(st => {
+                                        const tag = `(Mã HS: ${st.ma_hs})`;
+                                        if (!allLockedWarnings.some(w => w.includes(tag))) {
+                                            allLockedWarnings.push(
+                                                `Học sinh ${st.ho_ten} (Mã HS: ${st.ma_hs}) đã được ký chốt học bạ nên không thể import.`
+                                            );
+                                        }
+                                    });
+                                }
+
+                                const importedCount = Number(res.imported_count ?? importList.length);
+                                const prefixSubject = switchedSubject ? `cho môn "${targetMonName}" ` : '';
+
+                                // Trường hợp có học sinh đã ký chốt HOẶC có ô sai định dạng -> KHÔNG báo xanh thành công, báo cảnh báo chi tiết
+                                if (allLockedWarnings.length > 0 || cellFormatWarnings.length > 0) {
+                                    const combinedDetails = [];
+
+                                    if (allLockedWarnings.length > 0) {
+                                        combinedDetails.push(...allLockedWarnings);
+                                        combinedDetails.push('Đối với học sinh đã được ký chốt: Không cần nhập lại cho các em đã chốt; nếu bắt buộc phải sửa điểm, hãy liên hệ Quản trị viên để mở chốt học bạ.');
+                                    }
+
+                                    if (cellFormatWarnings.length > 0) {
+                                        const displayFmt = cellFormatWarnings.slice(0, 15);
+                                        combinedDetails.push(...displayFmt);
+                                        if (cellFormatWarnings.length > 15) {
+                                            combinedDetails.push(`... và còn ${cellFormatWarnings.length - 15} ô sai định dạng khác đã được bỏ trống.`);
+                                        }
+                                    }
+
+                                    let headline = `Đã nhập dữ liệu ${prefixSubject}cho ${importedCount} học sinh chưa ký chốt`;
+                                    if (allLockedWarnings.length > 0 && cellFormatWarnings.length > 0) {
+                                        headline += `, NHƯNG có ${allLockedWarnings.length} học sinh đã ký chốt học bạ không thể import và ${cellFormatWarnings.length} ô sai định dạng bị bỏ trống:`;
+                                    } else if (allLockedWarnings.length > 0) {
+                                        headline += `, NHƯNG có ${allLockedWarnings.length} học sinh đã ký chốt học bạ nên KHÔNG import được:`;
+                                    } else {
+                                        headline += `, nhưng có ${cellFormatWarnings.length} ô sai định dạng đã bị bỏ trống (vui lòng nhập bổ sung trên bảng hoặc sửa file Excel):`;
+                                    }
+
+                                    showAlert('warning', headline, 0, combinedDetails);
+                                    loadDanhSach(true);
+                                } else {
+                                    const okMsg = switchedSubject
+                                        ? `Nhập dữ liệu cho môn "${targetMonName}" (${importedCount} học sinh) thành công!`
+                                        : (res.message || `Nhập dữ liệu từ Excel (${importedCount} học sinh) thành công!`);
+                                    showAlert('success', okMsg, 4000);
+                                    loadDanhSach(true);
+                                }
                             } else {
-                                showAlert('danger', res.message || 'Lỗi khi nhập dữ liệu Excel!');
+                                showAlert('danger', res.message || 'Lỗi khi nhập dữ liệu Excel!', 0, res.errors || []);
                             }
                         })
                         .catch(err => showAlert('danger', 'Lỗi kết nối khi nhập Excel: ' + err.message));
                 } catch (err) {
-                    showAlert('danger', 'Không thể đọc file Excel: ' + err.message);
+                    showAlert('danger', 'Không thể đọc file Excel: ' + err.message + '. Hướng giải quyết: Kiểm tra file có bị hỏng hoặc đang mở bởi phần mềm khác không.');
                 }
             };
             reader.readAsArrayBuffer(file);
@@ -913,7 +1433,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 const hs = dsHocSinh[index];
                 if (!hs || isStudentLocked(hs.ma_hs)) return;
 
-                // Giữ lại dữ liệu cũ của đợt đang bị ẩn (nếu giáo viên đang lọc riêng GK hoặc CK)
                 const rowObj = { ...hs };
                 delete rowObj.ho;
                 delete rowObj.ten;
@@ -961,7 +1480,6 @@ document.addEventListener("DOMContentLoaded", function () {
                     if (res.status === 'success') {
                         if (res.suggestions) suggestionPool = res.suggestions;
                         showAlert('success', res.message || 'Lưu dữ liệu thành công!', 4000);
-                        // Cập nhật lại bộ nhớ tạm dsHocSinh để đổi đợt nhập không bị mất dữ liệu vừa lưu
                         saveData.forEach(saved => {
                             const target = dsHocSinh.find(item => String(item.ma_hs) === String(saved.ma_hs));
                             if (target) Object.assign(target, saved);

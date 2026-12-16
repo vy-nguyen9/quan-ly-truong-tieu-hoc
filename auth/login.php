@@ -158,7 +158,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                 <?php if ($error): ?>
                     <div class="alert alert-danger rounded-3 d-flex align-items-center py-2 px-3 small border-0 bg-danger bg-opacity-10 text-danger mb-4" role="alert">
-                        <i class="fa-solid fa-circle-exclamation me-2"></i>
+                        <!-- <i class="fa-solid fa-circle-exclamation me-2"></i> -->
                         <span class="fw-medium"><?php echo $error; ?></span>
                     </div>
                 <?php endif; ?>

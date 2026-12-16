@@ -37,10 +37,12 @@ document.addEventListener("DOMContentLoaded", function() {
     let selectedLeaveData = null;
 
     // ---------------------------------------------------------
-    // HÀM HỖ TRỢ NGÀY THÁNG & KIỂM TRA TRÙNG PHẠM VI NGHỈ
+    // HÀM HỖ TRỢ NGÀY THÁNG, NĂM HỌC HIỆN TẠI & KIỂM TRA TRÙNG PHẠM VI NGHỈ
     // ---------------------------------------------------------
     const todayStr = tuNgay.dataset.today || new Date().toLocaleDateString('en-CA');
     const defaultMinStart = tuNgay.dataset.defaultMin || todayStr;
+    const nhStartStr = tuNgay.dataset.nhStart || '';
+    const nhEndStr = tuNgay.dataset.nhEnd || '';
 
     function formatDateVN(isoDate) {
         if (!isoDate || !isoDate.includes('-')) return isoDate || '';
@@ -61,6 +63,11 @@ document.addEventListener("DOMContentLoaded", function() {
     const rows = Array.from(document.querySelectorAll('.leave-clickable-row'));
 
     function computeMinStartDate(excludeMaDon = '') {
+        let baseMin = todayStr;
+        if (nhStartStr && nhStartStr > baseMin) {
+            baseMin = nhStartStr;
+        }
+
         let maxEnd = null;
         rows.forEach(r => {
             if (excludeMaDon && r.dataset.madon === excludeMaDon) return;
@@ -72,7 +79,9 @@ document.addEventListener("DOMContentLoaded", function() {
                 }
             }
         });
-        return maxEnd ? addDaysISO(maxEnd, 1) : todayStr;
+
+        const nextAfterActive = maxEnd ? addDaysISO(maxEnd, 1) : baseMin;
+        return nextAfterActive > baseMin ? nextAfterActive : baseMin;
     }
 
     function findConflictingLeave(startStr, endStr, excludeMaDon = '') {
@@ -99,21 +108,39 @@ document.addEventListener("DOMContentLoaded", function() {
         if (tuNgay.value && tuNgay.value < minStart) {
             tuNgay.value = minStart;
         }
+        if (nhEndStr && tuNgay.value && tuNgay.value > nhEndStr) {
+            tuNgay.value = nhEndStr;
+        }
+
         const effectiveMinEnd = tuNgay.value ? tuNgay.value : minStart;
         denNgay.min = effectiveMinEnd;
+        if (nhEndStr) {
+            denNgay.max = nhEndStr;
+        }
+
         if (denNgay.value && denNgay.value < effectiveMinEnd) {
             denNgay.value = effectiveMinEnd;
+        }
+        if (nhEndStr && denNgay.value && denNgay.value > nhEndStr) {
+            denNgay.value = nhEndStr;
         }
     }
 
     tuNgay.min = defaultMinStart;
     denNgay.min = defaultMinStart;
+    if (nhEndStr) {
+        tuNgay.max = nhEndStr;
+        denNgay.max = nhEndStr;
+    }
 
     tuNgay.addEventListener('change', syncDateConstraints);
     denNgay.addEventListener('change', function() {
         const minEnd = denNgay.min || tuNgay.value || tuNgay.min || defaultMinStart;
         if (this.value && this.value < minEnd) {
             this.value = minEnd;
+        }
+        if (nhEndStr && this.value && this.value > nhEndStr) {
+            this.value = nhEndStr;
         }
     });
 
@@ -213,6 +240,10 @@ document.addEventListener("DOMContentLoaded", function() {
         const minStart = computeMinStartDate('');
         tuNgay.min = minStart;
         denNgay.min = minStart;
+        if (nhEndStr) {
+            tuNgay.max = nhEndStr;
+            denNgay.max = nhEndStr;
+        }
 
         formCard.classList.remove('card-editing');
         editModeBadge.classList.add('d-none');
@@ -234,6 +265,10 @@ document.addEventListener("DOMContentLoaded", function() {
         const minStart = computeMinStartDate('');
         tuNgay.min = minStart;
         denNgay.min = minStart;
+        if (nhEndStr) {
+            tuNgay.max = nhEndStr;
+            denNgay.max = nhEndStr;
+        }
     });
 
     btnCancelEdit.addEventListener('click', function() {
@@ -320,6 +355,10 @@ document.addEventListener("DOMContentLoaded", function() {
 
             const minStartForEdit = computeMinStartDate(selectedLeaveData.maDon);
             tuNgay.min = minStartForEdit;
+            if (nhEndStr) {
+                tuNgay.max = nhEndStr;
+                denNgay.max = nhEndStr;
+            }
 
             maLoaiNghi.value = selectedLeaveData.loai;
             tuNgay.value = selectedLeaveData.start;
@@ -391,6 +430,13 @@ document.addEventListener("DOMContentLoaded", function() {
 
         if (denNgay.value < tuNgay.value) {
             alert("Đến ngày phải lớn hơn hoặc bằng ngày bắt đầu nghỉ!");
+            return;
+        }
+
+        // BỔ SUNG: Kiểm tra phạm vi năm học hiện tại trước khi gửi
+        if ((nhStartStr && (tuNgay.value < nhStartStr || denNgay.value < nhStartStr)) ||
+            (nhEndStr && (tuNgay.value > nhEndStr || denNgay.value > nhEndStr))) {
+            alert(`Thời gian nghỉ chỉ được phép chọn trong phạm vi năm học hiện tại (${formatDateVN(nhStartStr)} - ${formatDateVN(nhEndStr)})!`);
             return;
         }
 

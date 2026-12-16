@@ -22,7 +22,7 @@ $sql_lop = "
     SELECT DISTINCT khoi, ma_nhom_lop, stt, ma_truong, chu_nhiem 
     FROM lop_hoc 
     WHERE chu_nhiem = ? AND ma_nam = ?
-    ORDER BY khoi, stt
+    ORDER BY khoi, ma_nhom_lop, stt
 ";
 $stmt_lop = mysqli_prepare($conn, $sql_lop);
 mysqli_stmt_bind_param($stmt_lop, "ss", $ma_gv, $nam_hoc_hien_tai);
@@ -80,7 +80,7 @@ $get_dot = $_GET['dot'] ?? 'all';
                     $selected = ($val === $get_lop) ? 'selected' : '';
                 ?>
                 <option value="<?= $val ?>" data-cn="1" <?= $selected ?>>
-                    Lớp <?= $lop['khoi'] ?>/<?= $lop['stt'] ?>
+                    Lớp <?= $lop['khoi'] . $lop['ma_nhom_lop'] . $lop['stt'] ?>
                 </option>
             <?php endforeach; ?>
         </select>

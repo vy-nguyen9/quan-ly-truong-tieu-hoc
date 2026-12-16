@@ -70,6 +70,16 @@ function normalizeDiemServer($val)
     return (float)round($num);
 }
 
+function canMonNhapDiemServer($hinhThuc, $khoi)
+{
+    $ht = trim((string)$hinhThuc);
+    $k  = (int)$khoi;
+    if ($ht === 'diem_va_chu' || $ht === 'Điểm số & Nhận xét') return true;
+    if ($ht === 'diem_va_chu_tu_k3' && $k >= 3) return true;
+    if ($ht === 'diem_va_chu_tu_k4' && $k >= 4) return true;
+    return false;
+}
+
 function getLockedStudentsMap($conn, $namHoc)
 {
     $lockedMap = [];
@@ -246,7 +256,7 @@ if ($action === 'get_teacher_comment_history') {
         $sql = "
             SELECT nhan_xet, COUNT(*) AS tan_suat
             FROM (
-                SELECT TRIM(dg.nhan_xet_giua_ky) AS nhan_xet
+                SELECT TRIM(dg.nhan_xet_giua_ky) COLLATE utf8mb4_unicode_ci AS nhan_xet
                 FROM danh_gia_pcnl dg
                 JOIN hoc_sinh_lop hsl
                     ON dg.ma_hoc_sinh = hsl.ma_hoc_sinh AND dg.ma_nam = hsl.ma_nam
@@ -262,7 +272,7 @@ if ($action === 'get_teacher_comment_history') {
                   AND dg.nhan_xet_giua_ky IS NOT NULL
                   AND TRIM(dg.nhan_xet_giua_ky) != ''
                 UNION ALL
-                SELECT TRIM(dg.nhan_xet_cuoi_ky) AS nhan_xet
+                SELECT TRIM(dg.nhan_xet_cuoi_ky) COLLATE utf8mb4_unicode_ci AS nhan_xet
                 FROM danh_gia_pcnl dg
                 JOIN hoc_sinh_lop hsl
                     ON dg.ma_hoc_sinh = hsl.ma_hoc_sinh AND dg.ma_nam = hsl.ma_nam
@@ -341,6 +351,19 @@ if ($action === 'get_students_grade') {
     $stt       = (int)($parts[2] ?? 0);
     $ma_truong = $parts[3] ?? '';
 
+    $tenTruong = 'TRƯỜNG TIỂU HỌC';
+    if ($ma_truong !== '') {
+        $stmt_tr = mysqli_prepare($conn, "SELECT ten_truong FROM truong WHERE ma_truong = ? LIMIT 1");
+        if ($stmt_tr) {
+            mysqli_stmt_bind_param($stmt_tr, "s", $ma_truong);
+            mysqli_stmt_execute($stmt_tr);
+            $row_tr = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_tr));
+            if (!empty($row_tr['ten_truong'])) {
+                $tenTruong = $row_tr['ten_truong'];
+            }
+        }
+    }
+
     $sql_hs = "
         SELECT hs.ma_nguoi_dung AS ma_hs, nd.ho, nd.ten
         FROM hoc_sinh_lop hsl
@@ -400,6 +423,7 @@ if ($action === 'get_students_grade') {
 
         echo json_encode([
             'status'      => 'success',
+            'ten_truong'  => $tenTruong,
             'data'        => $students,
             'criteria'    => $criteria,
             'da_chot_lop' => $daChotLop,
@@ -431,6 +455,7 @@ if ($action === 'get_students_grade') {
 
         echo json_encode([
             'status'      => 'success',
+            'ten_truong'  => $tenTruong,
             'data'        => $students,
             'da_chot_lop' => $daChotLop,
             'suggestions' => getSubjectSuggestions($conn, $maMon)
@@ -450,23 +475,154 @@ if ($action === 'save_grades' || $action === 'import_excel') {
         exit();
     }
 
+    $validStudentsMap = [];
+
+    // Kiểm tra chéo dữ liệu lớp/học sinh/môn học từ CSDL khi import_excel
+    if ($action === 'import_excel') {
+        $parts = explode('_', $lopData);
+        $khoi      = (int)($parts[0] ?? 0);
+        $nhom      = $parts[1] ?? '';
+        $stt       = (int)($parts[2] ?? 0);
+        $ma_truong = $parts[3] ?? '';
+
+        $stmt_valid_hs = mysqli_prepare($conn, "
+            SELECT hs.ma_nguoi_dung AS ma_hs, nd.ho, nd.ten
+            FROM hoc_sinh_lop hsl
+            JOIN hoc_sinh hs ON hsl.ma_hoc_sinh = hs.ma_nguoi_dung
+            JOIN nguoi_dung nd ON hs.ma_nguoi_dung = nd.ma_nguoi_dung
+            WHERE hsl.ma_nam = ? AND hsl.khoi = ? AND hsl.ma_nhom_lop = ? AND hsl.stt = ? AND hsl.ma_truong = ?
+        ");
+        mysqli_stmt_bind_param($stmt_valid_hs, "sisis", $namHoc, $khoi, $nhom, $stt, $ma_truong);
+        mysqli_stmt_execute($stmt_valid_hs);
+        $res_valid_hs = mysqli_stmt_get_result($stmt_valid_hs);
+
+        while ($rowHs = mysqli_fetch_assoc($res_valid_hs)) {
+            $validStudentsMap[trim($rowHs['ma_hs'])] = [
+                'ho'  => trim((string)$rowHs['ho']),
+                'ten' => trim((string)$rowHs['ten'])
+            ];
+        }
+
+        $seenIds = [];
+        $rowErrors = [];
+
+        foreach ($rows as $idx => $r) {
+            $ma_hs = trim((string)($r['ma_hs'] ?? ''));
+            $ho    = trim((string)($r['ho'] ?? ''));
+            $ten   = trim((string)($r['ten'] ?? ''));
+            $rowNo = $idx + 1;
+
+            if ($ma_hs === '' || !isset($validStudentsMap[$ma_hs])) {
+                $rowErrors[] = "Dòng {$rowNo}: Mã học sinh '{$ma_hs}' không tồn tại trong lớp.";
+                continue;
+            }
+
+            if (isset($seenIds[$ma_hs])) {
+                $rowErrors[] = "Dòng {$rowNo}: Trùng lặp mã học sinh '{$ma_hs}' ({$ho} {$ten}).";
+                continue;
+            }
+            $seenIds[$ma_hs] = true;
+
+            $dbHo  = mb_strtolower(preg_replace('/\s+/', ' ', $validStudentsMap[$ma_hs]['ho']), 'UTF-8');
+            $dbTen = mb_strtolower(preg_replace('/\s+/', ' ', $validStudentsMap[$ma_hs]['ten']), 'UTF-8');
+            $inHo  = mb_strtolower(preg_replace('/\s+/', ' ', $ho), 'UTF-8');
+            $inTen = mb_strtolower(preg_replace('/\s+/', ' ', $ten), 'UTF-8');
+
+            if ($inHo !== $dbHo || $inTen !== $dbTen) {
+                $rowErrors[] = "Dòng {$rowNo}: Mã HS '{$ma_hs}' trên hệ thống là '{$validStudentsMap[$ma_hs]['ho']} {$validStudentsMap[$ma_hs]['ten']}', không khớp với '{$ho} {$ten}' trong file.";
+            }
+        }
+
+        if (!empty($rowErrors)) {
+            echo json_encode([
+                'status'  => 'error',
+                'message' => 'Dữ liệu học sinh trong file Excel không hợp lệ, vui lòng kiểm tra lại:',
+                'errors'  => array_slice($rowErrors, 0, 15)
+            ], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
+        if ($pageType === 'subject') {
+            $hasScoreColInFile = (($_POST['hasScoreColumn'] ?? '0') === '1');
+            $dotImport = trim((string)($_POST['dotImport'] ?? 'all'));
+
+            $stmt_mon = mysqli_prepare($conn, "
+                SELECT DISTINCT mh.ma_mon, mh.ten_mon, mh.hinh_thuc_danh_gia
+                FROM phan_cong_day pcd
+                JOIN mon_hoc mh ON pcd.ma_mon = mh.ma_mon
+                WHERE pcd.ma_nguoi_dung = ?
+                  AND pcd.ma_nam = ?
+                  AND pcd.hoc_ky = ?
+                  AND pcd.khoi = ?
+                  AND pcd.ma_nhom_lop = ?
+                  AND pcd.stt = ?
+                  AND pcd.ma_truong = ?
+                  AND mh.ma_mon = ?
+                LIMIT 1
+            ");
+            mysqli_stmt_bind_param($stmt_mon, "sssisiss", $maGv, $namHoc, $hocKy, $khoi, $nhom, $stt, $ma_truong, $maMon);
+            mysqli_stmt_execute($stmt_mon);
+            $monInfo = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_mon));
+
+            if (!$monInfo) {
+                echo json_encode([
+                    'status'  => 'error',
+                    'message' => 'Bạn không được phân công giảng dạy môn học này ở lớp và học kỳ đang chọn!'
+                ], JSON_UNESCAPED_UNICODE);
+                exit();
+            }
+
+            $monCanNhapDiem = canMonNhapDiemServer($monInfo['hinh_thuc_danh_gia'], $khoi);
+
+            if ($hasScoreColInFile && !$monCanNhapDiem) {
+                echo json_encode([
+                    'status'  => 'error',
+                    'message' => "Môn \"{$monInfo['ten_mon']}\" chỉ đánh giá bằng nhận xét (không có điểm số), không khớp với cấu trúc file Excel có cột Điểm CK!"
+                ], JSON_UNESCAPED_UNICODE);
+                exit();
+            }
+
+            if (!$hasScoreColInFile && $monCanNhapDiem && ($dotImport === 'all' || $dotImport === 'cuoi_ky')) {
+                echo json_encode([
+                    'status'  => 'error',
+                    'message' => "Môn \"{$monInfo['ten_mon']}\" yêu cầu có cột Điểm CK ở cuối kỳ, không khớp với cấu trúc file Excel chỉ nhận xét!"
+                ], JSON_UNESCAPED_UNICODE);
+                exit();
+            }
+        }
+    }
+
     $lockedMap = getLockedStudentsMap($conn, $namHoc);
     $unlockedRows = [];
-    $skippedLockedCount = 0;
+    $skippedLockedStudents = [];
 
     foreach ($rows as $r) {
-        $ma_hs = $r['ma_hs'] ?? '';
+        $ma_hs = trim((string)($r['ma_hs'] ?? ''));
         if ($ma_hs !== '' && isset($lockedMap[$ma_hs])) {
-            $skippedLockedCount++;
+            $hoTen = isset($validStudentsMap[$ma_hs])
+                ? trim($validStudentsMap[$ma_hs]['ho'] . ' ' . $validStudentsMap[$ma_hs]['ten'])
+                : trim((string)($r['ho'] ?? '') . ' ' . (string)($r['ten'] ?? ''));
+            $skippedLockedStudents[] = [
+                'ma_hs'  => $ma_hs,
+                'ho_ten' => $hoTen ?: $ma_hs
+            ];
             continue;
         }
         $unlockedRows[] = $r;
     }
 
     if (empty($unlockedRows)) {
+        $lockedErrList = array_map(
+            fn($st) => "Học sinh {$st['ho_ten']} (Mã HS: {$st['ma_hs']}) đã được ký chốt học bạ nên không thể nhập/import.",
+            $skippedLockedStudents
+        );
+        $lockedErrList[] = "Hãy liên hệ Quản trị viên để mở khóa chốt học bạ nếu cần điều chỉnh.";
+
         echo json_encode([
-            'status'  => 'error',
-            'message' => 'Học bạ đã được ký chốt, không thể nhập hoặc chỉnh sửa điểm!'
+            'status'                  => 'error',
+            'message'                 => 'Học bạ đã được ký chốt, không thể nhập hoặc chỉnh sửa điểm!',
+            'errors'                  => $lockedErrList,
+            'skipped_locked_students' => $skippedLockedStudents
         ], JSON_UNESCAPED_UNICODE);
         exit();
     }
@@ -506,14 +662,17 @@ if ($action === 'save_grades' || $action === 'import_excel') {
         }
 
         $msg = 'Lưu đánh giá thành công!';
-        if ($skippedLockedCount > 0) {
-            $msg .= " (Đã bỏ qua {$skippedLockedCount} học sinh đã ký chốt học bạ).";
+        if (!empty($skippedLockedStudents)) {
+            $names = implode(', ', array_map(fn($s) => "{$s['ho_ten']} ({$s['ma_hs']})", $skippedLockedStudents));
+            $msg .= " Đã bỏ qua " . count($skippedLockedStudents) . " học sinh đã ký chốt học bạ: {$names}.";
         }
 
         echo json_encode([
-            'status'      => 'success',
-            'message'     => $msg,
-            'suggestions' => getPcnlSuggestionsByCriterion($conn, $prefixLike)
+            'status'                  => 'success',
+            'message'                 => $msg,
+            'imported_count'          => count($unlockedRows),
+            'skipped_locked_students' => $skippedLockedStudents,
+            'suggestions'             => getPcnlSuggestionsByCriterion($conn, $prefixLike)
         ], JSON_UNESCAPED_UNICODE);
         exit();
     }
@@ -544,14 +703,17 @@ if ($action === 'save_grades' || $action === 'import_excel') {
         }
 
         $msg = 'Lưu điểm môn học thành công!';
-        if ($skippedLockedCount > 0) {
-            $msg .= " (Đã bỏ qua {$skippedLockedCount} học sinh đã ký chốt học bạ).";
+        if (!empty($skippedLockedStudents)) {
+            $names = implode(', ', array_map(fn($s) => "{$s['ho_ten']} ({$s['ma_hs']})", $skippedLockedStudents));
+            $msg .= " Đã bỏ qua " . count($skippedLockedStudents) . " học sinh đã ký chốt học bạ: {$names}.";
         }
 
         echo json_encode([
-            'status'      => 'success',
-            'message'     => $msg,
-            'suggestions' => getSubjectSuggestions($conn, $maMon)
+            'status'                  => 'success',
+            'message'                 => $msg,
+            'imported_count'          => count($unlockedRows),
+            'skipped_locked_students' => $skippedLockedStudents,
+            'suggestions'             => getSubjectSuggestions($conn, $maMon)
         ], JSON_UNESCAPED_UNICODE);
         exit();
     }

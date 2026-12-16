@@ -22,6 +22,8 @@ document.addEventListener("DOMContentLoaded", function() {
     const importExcel = document.getElementById('importExcel');
 
     let currentStudentList = [];
+    let loadedLopValue = '';
+    let loadedLopShortName = '';
     let isReadOnly = false;
     let alertAutoHideTimer = null;
 
@@ -66,6 +68,35 @@ document.addEventListener("DOMContentLoaded", function() {
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         })[m]);
     }
+
+    function normalizeCompareText(str) {
+        return String(str ?? '')
+            .trim()
+            .replace(/\s+/g, ' ')
+            .toLowerCase();
+    }
+
+    function getShortLopName(lopData) {
+        const parts = String(lopData || '').split('_');
+        if (parts.length >= 3) {
+            return `Lớp ${parts[0]}${parts[1]}${parts[2]}`;
+        }
+        return (selectLop.options[selectLop.selectedIndex]?.text || '').replace(/\s*\(Năm.*\)$/i, '').trim();
+    }
+
+    function resetLoadedSession() {
+        if (currentStudentList.length === 0 && !loadedLopValue) return;
+        currentStudentList = [];
+        loadedLopValue = '';
+        loadedLopShortName = '';
+        if (btnExportExcel) btnExportExcel.disabled = true;
+        if (attendanceCard) attendanceCard.classList.add('d-none');
+        if (statsRow) statsRow.classList.add('d-none');
+    }
+
+    selectLop.addEventListener('change', () => { hideAlert(); resetLoadedSession(); });
+    inputNgay.addEventListener('change', () => { hideAlert(); resetLoadedSession(); });
+    selectTiet.addEventListener('change', () => { hideAlert(); resetLoadedSession(); });
 
     // Hàm kiểm tra quyền dạy dựa vào TKB
     function kiemTraTKB(lopData, ngayStr, tiet) {
@@ -151,7 +182,9 @@ document.addEventListener("DOMContentLoaded", function() {
         .then(res => {
             if (res.status === 'success') {
                 currentStudentList = res.data;
-                window.currentSchoolName = res.school_name; 
+                loadedLopValue = lopData;
+                loadedLopShortName = getShortLopName(lopData);
+                window.currentSchoolName = res.school_name || 'TRƯỜNG TIỂU HỌC'; 
                 renderTable(currentStudentList);
                 if (statSiSo) statSiSo.innerText = currentStudentList.length;
                 updateStats();
@@ -307,19 +340,25 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    // Export Excel: 7 cột chuẩn, không có cột Đi muộn, không có dòng Ngày & Tiết
+    const EXPECTED_HEADERS = ["STT", "Mã HS", "Họ và tên", "Có mặt", "K.Phép", "Có phép", "Ghi chú"];
+
+    // Export Excel: 7 cột chuẩn, ghi thẳng Tên trường & Tên lớp (không dư chữ TRƯỜNG: / LỚP:)
     if (btnExportExcel) {
         btnExportExcel.addEventListener('click', function() {
-            if (typeof XLSX === 'undefined' || currentStudentList.length === 0) return;
+            hideAlert();
+            if (typeof XLSX === 'undefined' || currentStudentList.length === 0) {
+                showAlert('warning', 'Không có dữ liệu', 'Vui lòng nhấn <strong>Bắt đầu</strong> để tải danh sách lớp trước khi xuất Excel.');
+                return;
+            }
 
-            const tenLop = selectLop.options[selectLop.selectedIndex].text;
-            const truong = window.currentSchoolName ? window.currentSchoolName.toUpperCase() : "TRƯỜNG TIỂU HỌC";
+            const tenLopShort = loadedLopShortName || getShortLopName(selectLop.value);
+            const truong = (window.currentSchoolName || "TRƯỜNG TIỂU HỌC").trim().toUpperCase();
 
             let excelData = [
                 [truong, "", "", "", "", "", ""],
-                [`DANH SÁCH ĐIỂM DANH ${tenLop.toUpperCase()}`, "", "", "", "", "", ""],
-                ["", "", "", "", "", "", ""],
-                ["STT", "Mã HS", "Họ và tên", "Có mặt", "K.Phép", "Có phép", "Ghi chú"]
+                [tenLopShort, "", "NĂM HỌC:", namHoc, "", "", ""],
+                ["DANH SÁCH ĐIỂM DANH HỌC SINH", "", "", "", "", "", ""],
+                EXPECTED_HEADERS
             ];
 
             currentStudentList.forEach((s, i) => {
@@ -342,29 +381,32 @@ document.addEventListener("DOMContentLoaded", function() {
             const ws = XLSX.utils.aoa_to_sheet(excelData);
             
             ws['!merges'] = [
-                { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }, 
-                { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } }
+                { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }, // Tên trường: A1 -> G1
+                { s: { r: 1, c: 0 }, e: { r: 1, c: 1 } }, // Tên lớp: A2:B2
+                { s: { r: 1, c: 3 }, e: { r: 1, c: 6 } }, // Năm học: D2 -> G2
+                { s: { r: 2, c: 0 }, e: { r: 2, c: 6 } }  // Tiêu đề DANH SÁCH ĐIỂM DANH HỌC SINH: A3 -> G3
             ];
 
             ws['!cols'] = [
-                { wpx: 45 },
-                { wpx: 110 },
-                { wpx: 180 },
-                { wpx: 70 },
-                { wpx: 70 },
-                { wpx: 70 },
-                { wpx: 160 }
+                { wch: 12 }, // A: STT / Lớp
+                { wch: 16 }, // B: Mã HS
+                { wch: 26 }, // C: Họ và tên / Nhãn NĂM HỌC:
+                { wch: 12 }, // D: Có mặt / Giá trị Năm học
+                { wch: 12 }, // E: K.Phép
+                { wch: 12 }, // F: Có phép
+                { wch: 28 }  // G: Ghi chú
             ];
             
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, "DiemDanh");
-            XLSX.writeFile(wb, `Diem_Danh_${tenLop.replace(/\s+/g, '_')}.xlsx`);
+            XLSX.writeFile(wb, `Diem_Danh_${tenLopShort.replace(/\s+/g, '_')}.xlsx`);
         });
     }
 
-    // Import Excel: Kiểm tra lỗi trùng 2 cột trạng thái trở lên & hiển thị chữ thường trên nền đỏ
+    // Import Excel: Kiểm tra thông tin Trường/Lớp, cấu trúc cột, khớp Mã HS + Họ tên, chống trùng Mã HS & trùng trạng thái
     if (importExcel) {
         importExcel.addEventListener('change', function(e) {
+            hideAlert();
             if (currentStudentList.length === 0) {
                 showAlert('warning', 'Chưa mở danh sách lớp', 'Vui lòng chọn Lớp, Ngày, Tiết và nhấn <strong>Bắt đầu</strong> trước khi nhập file Excel.');
                 importExcel.value = "";
@@ -380,131 +422,217 @@ document.addEventListener("DOMContentLoaded", function() {
             const file = e.target.files[0];
             if (!file) return;
 
-            const studentNameMap = {};
+            if (typeof XLSX === 'undefined') {
+                showAlert('danger', 'Lỗi thư viện', 'Chưa tải được thư viện đọc file Excel!');
+                importExcel.value = "";
+                return;
+            }
+
+            const studentMap = new Map();
             currentStudentList.forEach(s => {
-                studentNameMap[s.ma_hs] = `${s.ho} ${s.ten}`;
+                studentMap.set(String(s.ma_hs).trim(), {
+                    ma_hs: String(s.ma_hs).trim(),
+                    fullName: `${s.ho} ${s.ten}`.trim()
+                });
             });
 
             const reader = new FileReader();
 
             reader.onload = function(evt) {
-                const data = new Uint8Array(evt.target.result);
-                const workbook = XLSX.read(data, { type: 'array' });
-                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-                const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+                try {
+                    const data = new Uint8Array(evt.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
 
-                let headerRowIndex = -1;
-                let colMap = { maHs: 1, hoTen: 2, coMat: 3, khongPhep: 4, coPhep: 5, ghiChu: 6 };
+                    // 1. Tìm dòng tiêu đề chứa "Mã HS"
+                    const headerRowIndex = jsonData.findIndex(row =>
+                        Array.isArray(row) && row.some(cell => normalizeCompareText(cell) === 'mã hs')
+                    );
 
-                for (let i = 0; i < jsonData.length; i++) {
-                    const row = jsonData[i];
-                    if (!Array.isArray(row)) continue;
-
-                    const normalized = row.map(cell => String(cell ?? '').trim().toLowerCase());
-                    const idxMaHs = normalized.findIndex(c => c === 'mã hs' || c === 'ma hs' || c === 'mã học sinh');
-                    if (idxMaHs !== -1) {
-                        headerRowIndex = i;
-                        colMap.maHs = idxMaHs;
-
-                        const idxHoTen  = normalized.findIndex(c => c.includes('họ') || c.includes('tên'));
-                        const idxCoMat  = normalized.findIndex(c => c.includes('có mặt') || c.includes('co mat'));
-                        const idxKP     = normalized.findIndex(c => c.includes('k.phép') || c.includes('không phép') || c.includes('khong phep'));
-                        const idxCP     = normalized.findIndex(c => c.includes('có phép') || c.includes('co phep'));
-                        const idxNote   = normalized.findIndex(c => c.includes('ghi chú') || c.includes('ghi chu'));
-
-                        if (idxHoTen !== -1) colMap.hoTen = idxHoTen;
-                        if (idxCoMat !== -1) colMap.coMat = idxCoMat;
-                        if (idxKP !== -1) colMap.khongPhep = idxKP;
-                        if (idxCP !== -1) colMap.coPhep = idxCP;
-                        if (idxNote !== -1) colMap.ghiChu = idxNote;
-                        break;
+                    if (headerRowIndex === -1) {
+                        showAlert('danger', 'Sai định dạng file Excel', 'Không tìm thấy dòng tiêu đề chứa cột <strong>"Mã HS"</strong>. Vui lòng sử dụng đúng file mẫu xuất từ hệ thống.');
+                        importExcel.value = "";
+                        return;
                     }
-                }
 
-                if (headerRowIndex === -1) {
-                    showAlert('danger', 'Sai định dạng file Excel', 'Không tìm thấy dòng tiêu đề chứa cột <strong>"Mã HS"</strong>. Vui lòng sử dụng đúng file mẫu xuất từ hệ thống.');
-                    importExcel.value = "";
-                    return;
-                }
+                    // 2. Kiểm tra metadata cố định trong file Excel (Trường, Lớp, Năm học)
+                    const metaErrors = [];
+                    const expectedTruong = normalizeCompareText(window.currentSchoolName || 'TRƯỜNG TIỂU HỌC');
+                    const expectedLopShort = loadedLopShortName || getShortLopName(selectLop.value);
+                    const expectedLopNorm = normalizeCompareText(expectedLopShort);
 
-                const duplicateErrors = [];
-                const validRows = [];
+                    const row0 = jsonData[0] || [];
+                    const row1 = jsonData[1] || [];
 
-                for (let i = headerRowIndex + 1; i < jsonData.length; i++) {
-                    const row = jsonData[i];
-                    if (!Array.isArray(row)) continue;
+                    const fileTruong = String(row0[0] ?? '').trim();
+                    const fileLop = String(row1[0] ?? '').trim();
 
-                    const hsID = String(row[colMap.maHs] ?? '').trim();
-                    if (!hsID) continue;
+                    if (normalizeCompareText(fileTruong) !== expectedTruong) {
+                        metaErrors.push(`Tên trường trong file ("${escapeHtml(fileTruong)}") không khớp với trường hiện tại ("${escapeHtml((window.currentSchoolName || 'TRƯỜNG TIỂU HỌC').trim())}").`);
+                    }
+                    if (normalizeCompareText(fileLop) !== expectedLopNorm) {
+                        metaErrors.push(`Lớp trong file ("${escapeHtml(fileLop)}") không khớp với lớp đang điểm danh ("${escapeHtml(expectedLopShort)}").`);
+                    }
+                    if (normalizeCompareText(row1[2]) !== 'năm học:' || normalizeCompareText(row1[3]) !== normalizeCompareText(namHoc)) {
+                        metaErrors.push(`Năm học trong file ("${escapeHtml(String(row1[3] ?? '').trim())}") không khớp với năm học hiện tại ("${escapeHtml(namHoc)}").`);
+                    }
 
-                    const valCoMat = String(row[colMap.coMat] ?? '').trim().toLowerCase();
-                    const valKP    = String(row[colMap.khongPhep] ?? '').trim().toLowerCase();
-                    const valCP    = String(row[colMap.coPhep] ?? '').trim().toLowerCase();
-                    const note     = String(row[colMap.ghiChu] ?? '').trim();
+                    if (metaErrors.length > 0) {
+                        const listHtml = metaErrors.map(m => `<li>${m}</li>`).join('');
+                        showAlert(
+                            'danger',
+                            'Thông tin tiêu đề file Excel không khớp với lớp đang điểm danh:',
+                            `<ul class="mb-0 mt-1 ps-3">${listHtml}</ul>`
+                        );
+                        importExcel.value = "";
+                        return;
+                    }
 
-                    const markedCols = [];
-                    if (valCoMat === 'x' || valCoMat === '1') markedCols.push({ status: 'Có mặt', label: 'Có mặt' });
-                    if (valKP === 'x' || valKP === '1')       markedCols.push({ status: 'Nghỉ không phép', label: 'K.Phép' });
-                    if (valCP === 'x' || valCP === '1')       markedCols.push({ status: 'Nghỉ có phép', label: 'Có phép' });
+                    // 3. Kiểm tra cấu trúc 7 cột tiêu đề không bị thay đổi/thêm/xóa
+                    const rawHeaders = jsonData[headerRowIndex].map(h => String(h ?? '').trim());
+                    while (rawHeaders.length > 0 && rawHeaders[rawHeaders.length - 1] === '') {
+                        rawHeaders.pop();
+                    }
 
-                    if (markedCols.length > 1) {
-                        const hoTenExcel = String(row[colMap.hoTen] ?? '').trim() || studentNameMap[hsID] || hsID;
-                        duplicateErrors.push({
-                            excelRow: i + 1,
-                            maHs: hsID,
-                            hoTen: hoTenExcel,
-                            cols: markedCols.map(m => m.label).join(' + ')
-                        });
+                    const headerMismatch =
+                        rawHeaders.length !== EXPECTED_HEADERS.length ||
+                        EXPECTED_HEADERS.some((expCol, idx) => normalizeCompareText(rawHeaders[idx]) !== normalizeCompareText(expCol));
+
+                    if (headerMismatch) {
+                        showAlert(
+                            'danger',
+                            'Cấu trúc các cột trong file Excel đã bị thay đổi so với mẫu xuất ra!',
+                            `<ul class="mb-0 mt-1 ps-3">
+                                <li>Cột chuẩn yêu cầu: <strong>${escapeHtml(EXPECTED_HEADERS.join(' | '))}</strong></li>
+                                <li>Cột trong file của bạn: <strong>${escapeHtml(rawHeaders.join(' | '))}</strong></li>
+                            </ul>`
+                        );
+                        importExcel.value = "";
+                        return;
+                    }
+
+                    // 4. Kiểm tra từng dòng học sinh:
+                    //    - Mã HS phải thuộc lớp hiện tại
+                    //    - Không trùng lặp Mã HS (cho phép 2 học sinh khác nhau trùng họ tên nhưng khác Mã HS, không phụ thuộc thứ tự dòng/STT)
+                    //    - Họ và tên trên dòng đó phải khớp chính xác với Mã HS
+                    //    - Chỉ được đánh dấu hợp lệ ('x' hoặc '1') ở tối đa 1 cột trạng thái
+                    const seenIds = new Set();
+                    const rowErrors = [];
+                    const validRows = [];
+
+                    for (let i = headerRowIndex + 1; i < jsonData.length; i++) {
+                        const row = jsonData[i];
+                        if (!Array.isArray(row)) continue;
+
+                        const isCompletelyEmpty = row.every(cell => String(cell ?? '').trim() === '');
+                        if (isCompletelyEmpty) continue;
+
+                        const excelRow = i + 1;
+                        const hsID = String(row[1] ?? '').trim();
+                        const hoTenExcel = String(row[2] ?? '').trim();
+                        const valCoMat = String(row[3] ?? '').trim().toLowerCase();
+                        const valKP = String(row[4] ?? '').trim().toLowerCase();
+                        const valCP = String(row[5] ?? '').trim().toLowerCase();
+                        const note = String(row[6] ?? '').trim();
+
+                        if (!hsID) {
+                            rowErrors.push(`Dòng <strong>${excelRow}</strong>: Thiếu Mã HS.`);
+                            continue;
+                        }
+
+                        const dbStudent = studentMap.get(hsID);
+                        if (!dbStudent) {
+                            rowErrors.push(`Dòng <strong>${excelRow}</strong>: Mã HS <strong>${escapeHtml(hsID)}</strong> không thuộc danh sách lớp đang điểm danh.`);
+                            continue;
+                        }
+
+                        if (seenIds.has(hsID)) {
+                            rowErrors.push(`Dòng <strong>${excelRow}</strong>: Bị trùng lặp Mã HS <strong>${escapeHtml(hsID)}</strong> (${escapeHtml(hoTenExcel)}).`);
+                            continue;
+                        }
+                        seenIds.add(hsID);
+
+                        if (normalizeCompareText(hoTenExcel) !== normalizeCompareText(dbStudent.fullName)) {
+                            rowErrors.push(
+                                `Dòng <strong>${excelRow}</strong>: Mã HS <strong>${escapeHtml(hsID)}</strong> trên hệ thống là <strong>${escapeHtml(dbStudent.fullName)}</strong>, không khớp với <strong>${escapeHtml(hoTenExcel)}</strong> trong file.`
+                            );
+                            continue;
+                        }
+
+                        const invalidMarks = [];
+                        if (valCoMat !== '' && valCoMat !== 'x' && valCoMat !== '1') invalidMarks.push(`Có mặt ("${escapeHtml(String(row[3]).trim())}")`);
+                        if (valKP !== '' && valKP !== 'x' && valKP !== '1') invalidMarks.push(`K.Phép ("${escapeHtml(String(row[4]).trim())}")`);
+                        if (valCP !== '' && valCP !== 'x' && valCP !== '1') invalidMarks.push(`Có phép ("${escapeHtml(String(row[5]).trim())}")`);
+
+                        if (invalidMarks.length > 0) {
+                            rowErrors.push(
+                                `Dòng <strong>${excelRow}</strong> – <strong>${escapeHtml(dbStudent.fullName)}</strong> (${escapeHtml(hsID)}): ký hiệu điểm danh không hợp lệ tại cột ${invalidMarks.join(', ')} (chỉ nhập <strong>x</strong> hoặc để trống).`
+                            );
+                            continue;
+                        }
+
+                        const markedCols = [];
+                        if (valCoMat === 'x' || valCoMat === '1') markedCols.push({ status: 'Có mặt', label: 'Có mặt' });
+                        if (valKP === 'x' || valKP === '1')       markedCols.push({ status: 'Nghỉ không phép', label: 'K.Phép' });
+                        if (valCP === 'x' || valCP === '1')       markedCols.push({ status: 'Nghỉ có phép', label: 'Có phép' });
+
+                        if (markedCols.length > 1) {
+                            rowErrors.push(
+                                `Dòng <strong>${excelRow}</strong> – <strong>${escapeHtml(dbStudent.fullName)}</strong> (${escapeHtml(hsID)}): đang đánh dấu trùng ở cột <strong>${escapeHtml(markedCols.map(m => m.label).join(' + '))}</strong>.`
+                            );
+                        } else {
+                            validRows.push({
+                                hsID,
+                                status: markedCols.length === 1 ? markedCols[0].status : '',
+                                note
+                            });
+                        }
+                    }
+
+                    if (rowErrors.length > 0) {
+                        const listHtml = rowErrors.slice(0, 15).map(err => `<li>${err}</li>`).join('');
+                        showAlert(
+                            'danger',
+                            `Phát hiện ${rowErrors.length} lỗi dữ liệu trong file Excel, vui lòng sửa lại trước khi nhập:`,
+                            `<ul class="mb-0 mt-2 ps-3">${listHtml}</ul>`
+                        );
+                        importExcel.value = "";
+                        return;
+                    }
+
+                    let updatedCount = 0;
+                    validRows.forEach(item => {
+                        const tr = tbody.querySelector(`input[name="status_${item.hsID}"]`)?.closest('tr');
+                        if (!tr) return;
+
+                        if (item.status !== '') {
+                            const radio = tr.querySelector(`input[value="${item.status}"]`);
+                            if (radio) radio.checked = true;
+                        } else {
+                            tr.querySelectorAll('.radio-status').forEach(r => { r.checked = false; });
+                        }
+
+                        const noteInput = tr.querySelector('.note-input');
+                        if (noteInput) noteInput.value = item.note;
+
+                        updatedCount++;
+                    });
+
+                    updateStats();
+
+                    if (updatedCount === 0) {
+                        showAlert('warning', 'Không có dữ liệu hợp lệ', 'Không tìm thấy dòng học sinh nào có dữ liệu trong file Excel.');
                     } else {
-                        validRows.push({
-                            hsID,
-                            status: markedCols.length === 1 ? markedCols[0].status : '',
-                            note
-                        });
+                        showAlert(
+                            'success',
+                            'Nhập dữ liệu từ Excel thành công!',
+                            `Đã cập nhật trạng thái cho <strong>${updatedCount}</strong> học sinh. Vui lòng kiểm tra lại và nhấn <strong>Lưu kết quả</strong> để hoàn tất.`,
+                            6000
+                        );
                     }
-                }
-
-                if (duplicateErrors.length > 0) {
-                    const listHtml = duplicateErrors.map(err =>
-                        `<li>Dòng <strong>${err.excelRow}</strong> – <strong>${escapeHtml(err.hoTen)}</strong> (${escapeHtml(err.maHs)}): đang đánh dấu trùng ở cột <strong>${escapeHtml(err.cols)}</strong></li>`
-                    ).join('');
-
-                    showAlert(
-                        'danger',
-                        `Lỗi dữ liệu file Excel: Có ${duplicateErrors.length} học sinh bị đánh dấu nhiều trạng thái cùng lúc!`,
-                        `Mỗi học sinh chỉ được đánh dấu <strong>x</strong> ở duy nhất 1 cột trạng thái. Vui lòng sửa lại trong file Excel và nhập lại:<ul class="mb-0 mt-2 ps-3">${listHtml}</ul>`
-                    );
-                    importExcel.value = "";
-                    return;
-                }
-
-                let updatedCount = 0;
-                validRows.forEach(item => {
-                    const tr = tbody.querySelector(`input[name="status_${item.hsID}"]`)?.closest('tr');
-                    if (!tr) return;
-
-                    if (item.status !== '') {
-                        const radio = tr.querySelector(`input[value="${item.status}"]`);
-                        if (radio) radio.checked = true;
-                    }
-
-                    const noteInput = tr.querySelector('.note-input');
-                    if (noteInput) noteInput.value = item.note;
-
-                    updatedCount++;
-                });
-
-                updateStats();
-
-                if (updatedCount === 0) {
-                    showAlert('warning', 'Không có dữ liệu khớp', 'Không tìm thấy mã học sinh nào trong file Excel khớp với danh sách lớp đang điểm danh.');
-                } else {
-                    showAlert(
-                        'success',
-                        'Nhập dữ liệu từ Excel thành công!',
-                        `Đã cập nhật trạng thái cho <strong>${updatedCount}</strong> học sinh. Vui lòng kiểm tra lại và nhấn <strong>Lưu kết quả</strong> để hoàn tất.`,
-                        6000
-                    );
+                } catch (err) {
+                    showAlert('danger', 'Lỗi đọc file Excel', escapeHtml(err.message));
                 }
                 importExcel.value = ""; 
             };

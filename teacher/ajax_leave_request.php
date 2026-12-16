@@ -127,6 +127,34 @@ if ($denNgay < $tuNgay) {
     exit;
 }
 
+// BỔ SUNG: Lấy mốc thời gian của năm học hiện tại và ràng buộc ngày nghỉ
+$sql_nam_hoc = "SELECT ma_nam, ngay_bat_dau, ngay_ket_thuc 
+                FROM nam_hoc 
+                WHERE CURDATE() BETWEEN ngay_bat_dau AND ngay_ket_thuc 
+                LIMIT 1";
+$res_nh = mysqli_query($conn, $sql_nam_hoc);
+$nam_hoc_ht = ($res_nh) ? mysqli_fetch_assoc($res_nh) : null;
+
+if (!$nam_hoc_ht) {
+    $res_nh_fallback = mysqli_query($conn, "SELECT ma_nam, ngay_bat_dau, ngay_ket_thuc FROM nam_hoc ORDER BY ngay_bat_dau DESC LIMIT 1");
+    $nam_hoc_ht = ($res_nh_fallback) ? mysqli_fetch_assoc($res_nh_fallback) : null;
+}
+
+if ($nam_hoc_ht) {
+    $nh_start = $nam_hoc_ht['ngay_bat_dau'];
+    $nh_end = $nam_hoc_ht['ngay_ket_thuc'];
+
+    if ($tuNgay < $nh_start || $tuNgay > $nh_end || $denNgay < $nh_start || $denNgay > $nh_end) {
+        $nh_start_fmt = date('d/m/Y', strtotime($nh_start));
+        $nh_end_fmt = date('d/m/Y', strtotime($nh_end));
+        echo json_encode([
+            'status' => 'error',
+            'message' => "Thời gian nghỉ chỉ được phép chọn trong phạm vi năm học hiện tại (từ {$nh_start_fmt} đến {$nh_end_fmt})!"
+        ]);
+        exit;
+    }
+}
+
 $stmt_loai = mysqli_prepare($conn, "SELECT loai_nghi_phep FROM loai_nghi_phep WHERE ma_loai_nghi_phep = ?");
 mysqli_stmt_bind_param($stmt_loai, "s", $ma_loai_nghi);
 mysqli_stmt_execute($stmt_loai);

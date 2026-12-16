@@ -58,11 +58,34 @@ foreach ($ds_don as $don) {
 }
 $so_ngay_con_lai = max(0, $tong_ngay_phep - $so_ngay_da_nghi);
 
-// 4. Tính ngày bắt đầu tối thiểu trên lịch
+// 4. Lấy mốc thời gian của năm học hiện tại và tính giới hạn min/max trên lịch
 $today_str = date('Y-m-d');
-$min_start_date = $today_str;
-$max_active_end = null;
+$nh_start_date = '';
+$nh_end_date = '';
 
+$sql_nh = "SELECT ma_nam, ngay_bat_dau, ngay_ket_thuc 
+           FROM nam_hoc 
+           WHERE CURDATE() BETWEEN ngay_bat_dau AND ngay_ket_thuc 
+           LIMIT 1";
+$res_nh = mysqli_query($conn, $sql_nh);
+$nam_hoc_ht = ($res_nh) ? mysqli_fetch_assoc($res_nh) : null;
+
+if (!$nam_hoc_ht) {
+    $res_nh_fb = mysqli_query($conn, "SELECT ma_nam, ngay_bat_dau, ngay_ket_thuc FROM nam_hoc ORDER BY ngay_bat_dau DESC LIMIT 1");
+    $nam_hoc_ht = ($res_nh_fb) ? mysqli_fetch_assoc($res_nh_fb) : null;
+}
+
+if ($nam_hoc_ht) {
+    $nh_start_date = $nam_hoc_ht['ngay_bat_dau'];
+    $nh_end_date = $nam_hoc_ht['ngay_ket_thuc'];
+}
+
+$min_start_date = $today_str;
+if ($nh_start_date !== '' && $nh_start_date > $min_start_date) {
+    $min_start_date = $nh_start_date;
+}
+
+$max_active_end = null;
 foreach ($ds_don as $don) {
     $tt = strtolower(trim($don['trang_thai']));
     if (in_array($tt, ['da duyet', 'cho duyet']) && $don['den_ngay'] >= $today_str) {
@@ -73,7 +96,10 @@ foreach ($ds_don as $don) {
 }
 
 if ($max_active_end !== null) {
-    $min_start_date = date('Y-m-d', strtotime($max_active_end . ' +1 day'));
+    $next_after_active = date('Y-m-d', strtotime($max_active_end . ' +1 day'));
+    if ($next_after_active > $min_start_date) {
+        $min_start_date = $next_after_active;
+    }
 }
 ?>
 
@@ -163,8 +189,11 @@ if ($max_active_end !== null) {
                                id="tuNgay"
                                name="tuNgay"
                                min="<?= htmlspecialchars($min_start_date) ?>"
+                               <?= $nh_end_date !== '' ? 'max="' . htmlspecialchars($nh_end_date) . '"' : '' ?>
                                data-today="<?= htmlspecialchars($today_str) ?>"
                                data-default-min="<?= htmlspecialchars($min_start_date) ?>"
+                               data-nh-start="<?= htmlspecialchars($nh_start_date) ?>"
+                               data-nh-end="<?= htmlspecialchars($nh_end_date) ?>"
                                required>
                     </div>
 
@@ -177,6 +206,7 @@ if ($max_active_end !== null) {
                                id="denNgay"
                                name="denNgay"
                                min="<?= htmlspecialchars($min_start_date) ?>"
+                               <?= $nh_end_date !== '' ? 'max="' . htmlspecialchars($nh_end_date) . '"' : '' ?>
                                required>
                     </div>
                 </div>
